@@ -149,7 +149,7 @@ router.post("/orders", requireAuth, async (req, res): Promise<void> => {
   const [order] = await db.insert(ordersTable).values({
     orderNumber,
     shopId,
-    agentId: req.session.userRole === "agent" ? req.session.userId : null,
+    agentId: req.userRole === "agent" ? req.userId : null,
     subtotal: String(subtotal),
     discount: String(discount),
     total: String(total),

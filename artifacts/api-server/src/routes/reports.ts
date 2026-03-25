@@ -20,7 +20,7 @@ router.get("/reports/dashboard", requireAuth, async (_req, res): Promise<void> =
   const [lastMonthStats] = await db.select({
     totalRevenue: sql<number>`COALESCE(SUM(${ordersTable.total}), 0)`,
     totalOrders: count(ordersTable.id),
-  }).from(ordersTable).where(sql`${ordersTable.created_at} BETWEEN ${startOfLastMonth} AND ${endOfLastMonth} AND ${ordersTable.status} NOT IN ('cancelled', 'rejected')`);
+  }).from(ordersTable).where(sql`${ordersTable.createdAt} BETWEEN ${startOfLastMonth} AND ${endOfLastMonth} AND ${ordersTable.status} NOT IN ('cancelled', 'rejected')`);
 
   const [pendingOrders] = await db.select({ count: count() }).from(ordersTable).where(eq(ordersTable.status, "pending"));
   const [activeShops] = await db.select({ count: count() }).from(shopsTable).where(eq(shopsTable.isActive, true));
@@ -44,7 +44,7 @@ router.get("/reports/dashboard", requireAuth, async (_req, res): Promise<void> =
     const [stats] = await db.select({
       revenue: sql<number>`COALESCE(SUM(${ordersTable.total}), 0)`,
       orders: count(ordersTable.id),
-    }).from(ordersTable).where(sql`${ordersTable.created_at} BETWEEN ${d} AND ${end} AND ${ordersTable.status} NOT IN ('cancelled', 'rejected')`);
+    }).from(ordersTable).where(sql`${ordersTable.createdAt} BETWEEN ${d} AND ${end} AND ${ordersTable.status} NOT IN ('cancelled', 'rejected')`);
 
     monthlyRevenue.push({
       label,
@@ -178,7 +178,7 @@ router.get("/reports/sales", requireAuth, async (req, res): Promise<void> => {
       const [stats] = await db.select({
         revenue: sql<number>`COALESCE(SUM(${ordersTable.total}), 0)`,
         orders: count(ordersTable.id),
-      }).from(ordersTable).where(sql`${ordersTable.created_at} BETWEEN ${start} AND ${end} AND ${ordersTable.status} NOT IN ('cancelled', 'rejected')`);
+      }).from(ordersTable).where(sql`${ordersTable.createdAt} BETWEEN ${start} AND ${end} AND ${ordersTable.status} NOT IN ('cancelled', 'rejected')`);
 
       dataPoints.push({ label, revenue: parseFloat(String(stats.revenue)), orders: Number(stats.orders) });
     }
@@ -191,7 +191,7 @@ router.get("/reports/sales", requireAuth, async (req, res): Promise<void> => {
       const [stats] = await db.select({
         revenue: sql<number>`COALESCE(SUM(${ordersTable.total}), 0)`,
         orders: count(ordersTable.id),
-      }).from(ordersTable).where(sql`${ordersTable.created_at} BETWEEN ${d} AND ${end} AND ${ordersTable.status} NOT IN ('cancelled', 'rejected')`);
+      }).from(ordersTable).where(sql`${ordersTable.createdAt} BETWEEN ${d} AND ${end} AND ${ordersTable.status} NOT IN ('cancelled', 'rejected')`);
 
       dataPoints.push({ label, revenue: parseFloat(String(stats.revenue)), orders: Number(stats.orders) });
     }
@@ -246,7 +246,7 @@ router.get("/reports/agent-performance", requireAuth, async (_req, res): Promise
     const [orderStats] = await db.select({
       totalOrders: count(ordersTable.id),
       totalRevenue: sql<number>`COALESCE(SUM(${ordersTable.total}), 0)`,
-    }).from(ordersTable).where(sql`${ordersTable.agent_id} = ${agent.id} AND ${ordersTable.status} NOT IN ('cancelled', 'rejected')`);
+    }).from(ordersTable).where(sql`${ordersTable.agentId} = ${agent.id} AND ${ordersTable.status} NOT IN ('cancelled', 'rejected')`);
 
     const [shopCount] = await db.select({ count: count() }).from(shopsTable).where(eq(shopsTable.agentId, agent.id));
 

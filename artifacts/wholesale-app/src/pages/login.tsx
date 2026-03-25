@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useLocation } from "wouter";
 import { useLogin } from "@workspace/api-client-react";
 import { useAuth } from "@/lib/auth-context";
@@ -17,8 +17,11 @@ export default function Login() {
   
   const loginMutation = useLogin({
     mutation: {
-      onSuccess: () => {
-        window.location.href = "/"; // Force reload to populate context properly
+      onSuccess: (data: any) => {
+        if (data?.token) {
+          localStorage.setItem("auth_token", data.token);
+        }
+        window.location.href = "/";
       },
       onError: (error) => {
         toast({
@@ -30,10 +33,13 @@ export default function Login() {
     }
   });
 
-  if (isAuthenticated) {
-    setLocation("/");
-    return null;
-  }
+  useEffect(() => {
+    if (isAuthenticated) {
+      setLocation("/");
+    }
+  }, [isAuthenticated, setLocation]);
+
+  if (isAuthenticated) return null;
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();

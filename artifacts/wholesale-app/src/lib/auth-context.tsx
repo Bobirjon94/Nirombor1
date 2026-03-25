@@ -26,9 +26,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const handleLogout = async () => {
     try {
       await logoutMutation.mutateAsync();
-      window.location.href = "/login"; // Force full reload to clear cache
     } catch (e) {
-      console.error("Logout failed", e);
+      // ignore
+    } finally {
+      localStorage.removeItem("auth_token");
+      window.location.href = "/login";
     }
   };
 

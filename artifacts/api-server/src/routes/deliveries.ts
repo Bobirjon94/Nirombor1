@@ -31,7 +31,7 @@ router.get("/deliveries", requireAuth, async (req, res): Promise<void> => {
   const offset = (pageNum - 1) * limitNum;
 
   // For delivery role, filter by their driver ID
-  const filterDriverId = req.session.userRole === "delivery" ? req.session.userId : (driverId ? parseInt(driverId, 10) : undefined);
+  const filterDriverId = req.userRole === "delivery" ? req.userId : (driverId ? parseInt(driverId, 10) : undefined);
 
   let deliveries = await db.select().from(deliveriesTable)
     .orderBy(sql`${deliveriesTable.createdAt} DESC`)
