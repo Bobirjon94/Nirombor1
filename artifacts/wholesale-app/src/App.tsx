@@ -76,7 +76,7 @@ function Router() {
       </Route>
       
       <Route path="/inventory">
-        {() => <Layout><ProtectedRoute component={Inventory} roles={['admin']} /></Layout>}
+        {() => <Layout><ProtectedRoute component={Inventory} roles={['admin', 'shop', 'agent']} /></Layout>}
       </Route>
 
       <Route path="/shops">

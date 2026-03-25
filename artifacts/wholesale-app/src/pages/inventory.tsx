@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect, useCallback } from "react";
+import { useAuth } from "@/lib/auth-context";
 import { useListInventory, useUpdateInventory, useListStockMovements } from "@workspace/api-client-react";
 import { getListInventoryQueryKey, getListStockMovementsQueryKey } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -45,6 +46,9 @@ type ScanResult = {
 };
 
 export default function Inventory() {
+  const { user } = useAuth();
+  const isAdmin = user?.role === "admin";
+
   const [activeTab, setActiveTab] = useState("all");
   const [selectedItem, setSelectedItem] = useState<any>(null);
   const [adjustQty, setAdjustQty] = useState<number>(0);
@@ -209,9 +213,11 @@ export default function Inventory() {
           <TabsTrigger value="low" className="flex items-center gap-2">
             <AlertTriangle className="h-4 w-4" /> Kam Zaxira
           </TabsTrigger>
-          <TabsTrigger value="scan" className="flex items-center gap-2">
-            <ScanBarcode className="h-4 w-4" /> Skaner
-          </TabsTrigger>
+          {isAdmin && (
+            <TabsTrigger value="scan" className="flex items-center gap-2">
+              <ScanBarcode className="h-4 w-4" /> Skaner
+            </TabsTrigger>
+          )}
         </TabsList>
 
         {/* ─── SCAN TAB ─── */}
@@ -444,9 +450,11 @@ export default function Inventory() {
                           )}
                         </td>
                         <td className="px-6 py-4 text-right">
-                          <Button size="sm" variant="outline" onClick={() => openAdjustDialog(item)}>
-                            Sozlash
-                          </Button>
+                          {isAdmin && (
+                            <Button size="sm" variant="outline" onClick={() => openAdjustDialog(item)}>
+                              Sozlash
+                            </Button>
+                          )}
                         </td>
                       </tr>
                     ))
