@@ -30,6 +30,7 @@ router.get("/products", requireAuth, async (req, res): Promise<void> => {
       imageUrl: productsTable.imageUrl,
       isActive: productsTable.isActive,
       minStockLevel: productsTable.minStockLevel,
+      packSize: productsTable.packSize,
       stockQuantity: sql<number>`COALESCE(${inventoryTable.quantity}, 0)`.as("stock_quantity"),
       createdAt: productsTable.createdAt,
     })
@@ -58,8 +59,39 @@ router.get("/products", requireAuth, async (req, res): Promise<void> => {
   res.json({ products: mapped, total: Number(totalResult.count), page: pageNum, limit: limitNum });
 });
 
+// SKU lookup — MUST be before /:id wildcard
+router.get("/products/by-sku/:sku", requireAuth, async (req, res): Promise<void> => {
+  const sku = Array.isArray(req.params.sku) ? req.params.sku[0] : req.params.sku;
+
+  const [product] = await db
+    .select({
+      id: productsTable.id,
+      name: productsTable.name,
+      sku: productsTable.sku,
+      unit: productsTable.unit,
+      packSize: productsTable.packSize,
+      minStockLevel: productsTable.minStockLevel,
+      brandName: brandsTable.name,
+      stockQuantity: sql<number>`COALESCE(${inventoryTable.quantity}, 0)`.as("stock_quantity"),
+    })
+    .from(productsTable)
+    .leftJoin(brandsTable, eq(productsTable.brandId, brandsTable.id))
+    .leftJoin(inventoryTable, eq(productsTable.id, inventoryTable.productId))
+    .where(eq(productsTable.sku, sku));
+
+  if (!product) {
+    res.status(404).json({ message: `SKU topilmadi: ${sku}` });
+    return;
+  }
+
+  res.json({
+    ...product,
+    stockQuantity: Number(product.stockQuantity),
+  });
+});
+
 router.post("/products", requireRole("admin"), async (req, res): Promise<void> => {
-  const { name, sku, description, brandId, category, unitPrice, wholesalePrice, unit, imageUrl, isActive, minStockLevel } = req.body;
+  const { name, sku, description, brandId, category, unitPrice, wholesalePrice, unit, imageUrl, isActive, minStockLevel, packSize } = req.body;
 
   if (!name || !sku || !brandId || !unitPrice || !wholesalePrice) {
     res.status(400).json({ message: "Missing required fields" });
@@ -69,6 +101,7 @@ router.post("/products", requireRole("admin"), async (req, res): Promise<void> =
   const [product] = await db.insert(productsTable).values({
     name, sku, description, brandId, category, unitPrice: String(unitPrice), wholesalePrice: String(wholesalePrice),
     unit: unit || "piece", imageUrl, isActive: isActive ?? true, minStockLevel: minStockLevel ?? 10,
+    packSize: packSize ?? 1,
   }).returning();
 
   // Create inventory record
@@ -129,10 +162,10 @@ router.put("/products/:id", requireRole("admin"), async (req, res): Promise<void
   const raw = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
   const id = parseInt(raw, 10);
 
-  const { name, sku, description, brandId, category, unitPrice, wholesalePrice, unit, imageUrl, isActive, minStockLevel } = req.body;
+  const { name, sku, description, brandId, category, unitPrice, wholesalePrice, unit, imageUrl, isActive, minStockLevel, packSize } = req.body;
 
   const [product] = await db.update(productsTable)
-    .set({ name, sku, description, brandId, category, unitPrice: String(unitPrice), wholesalePrice: String(wholesalePrice), unit, imageUrl, isActive, minStockLevel })
+    .set({ name, sku, description, brandId, category, unitPrice: String(unitPrice), wholesalePrice: String(wholesalePrice), unit, imageUrl, isActive, minStockLevel, packSize })
     .where(eq(productsTable.id, id))
     .returning();
 

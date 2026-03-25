@@ -1,8 +1,8 @@
-import { useState } from "react";
+import { useState, useRef, useEffect, useCallback } from "react";
 import { useListInventory, useUpdateInventory, useListStockMovements } from "@workspace/api-client-react";
 import { getListInventoryQueryKey, getListStockMovementsQueryKey } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -11,7 +11,38 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { format } from "date-fns";
 import { useToast } from "@/hooks/use-toast";
-import { AlertTriangle, Boxes, History, Package } from "lucide-react";
+import {
+  AlertTriangle, Boxes, History, Package, ScanBarcode,
+  ArrowDownToLine, ArrowUpFromLine, CheckCircle2, Search, X
+} from "lucide-react";
+
+const API_BASE = "/api";
+const getHeaders = () => ({
+  "Content-Type": "application/json",
+  Authorization: `Bearer ${localStorage.getItem("auth_token")}`,
+});
+
+type ScannedProduct = {
+  id: number;
+  name: string;
+  sku: string;
+  unit: string;
+  packSize: number;
+  currentStock: number;
+  minStockLevel: number;
+  isLowStock: boolean;
+};
+
+type ScanResult = {
+  productName: string;
+  sku: string;
+  unit: string;
+  packSize: number;
+  previousStock: number;
+  addedUnits: number;
+  newStock: number;
+  mode: "in" | "out";
+};
 
 export default function Inventory() {
   const [activeTab, setActiveTab] = useState("all");
@@ -20,14 +51,28 @@ export default function Inventory() {
   const [adjustReason, setAdjustReason] = useState("");
   const [isDialogOpen, setIsDialogOpen] = useState(false);
 
-  const { data: inventoryData, isLoading: inventoryLoading } = useListInventory({ lowStock: activeTab === "low" ? true : undefined });
-  const inventory = inventoryData?.items || [];
+  // Scan mode state
+  const [scanMode, setScanMode] = useState<"in" | "out">("in");
+  const [scanInput, setScanInput] = useState("");
+  const [scanLoading, setScanLoading] = useState(false);
+  const [scannedProduct, setScannedProduct] = useState<ScannedProduct | null>(null);
+  const [scanError, setScanError] = useState("");
+  const [boxes, setBoxes] = useState(0);
+  const [units, setUnits] = useState(0);
+  const [submitLoading, setSubmitLoading] = useState(false);
+  const [lastResult, setLastResult] = useState<ScanResult | null>(null);
+  const [showSuccess, setShowSuccess] = useState(false);
+  const [manualSearch, setManualSearch] = useState("");
 
-  const { data: movementsData, isLoading: movementsLoading } = useListStockMovements({});
-  const movements = movementsData?.movements || [];
-
+  const scanInputRef = useRef<HTMLInputElement>(null);
   const queryClient = useQueryClient();
   const { toast } = useToast();
+
+  const { data: inventoryData, isLoading: inventoryLoading } = useListInventory({ lowStock: activeTab === "low" ? true : undefined });
+  const inventory = (inventoryData as any)?.items ?? (Array.isArray(inventoryData) ? inventoryData : []);
+
+  const { data: movementsData, isLoading: movementsLoading } = useListStockMovements({});
+  const movements = (movementsData as any)?.movements ?? (Array.isArray(movementsData) ? movementsData : []);
 
   const updateMutation = useUpdateInventory({
     mutation: {
@@ -36,18 +81,15 @@ export default function Inventory() {
         queryClient.invalidateQueries({ queryKey: getListInventoryQueryKey() });
         queryClient.invalidateQueries({ queryKey: getListStockMovementsQueryKey() });
         setIsDialogOpen(false);
-      }
-    }
+      },
+    },
   });
 
   const handleAdjustSubmit = () => {
     if (!selectedItem) return;
     updateMutation.mutate({
       id: selectedItem.productId,
-      data: {
-        quantity: Number(adjustQty),
-        reason: adjustReason || "Qo'lda sozlash"
-      }
+      data: { quantity: Number(adjustQty), reason: adjustReason || "Qo'lda sozlash" },
     });
   };
 
@@ -56,6 +98,100 @@ export default function Inventory() {
     setAdjustQty(item.quantity);
     setAdjustReason("");
     setIsDialogOpen(true);
+  };
+
+  // Auto-focus scan input when scan tab is active
+  useEffect(() => {
+    if (activeTab === "scan") {
+      setTimeout(() => scanInputRef.current?.focus(), 100);
+    }
+  }, [activeTab]);
+
+  const lookupSku = useCallback(async (sku: string) => {
+    const trimmed = sku.trim();
+    if (!trimmed) return;
+    setScanLoading(true);
+    setScanError("");
+    setScannedProduct(null);
+    setBoxes(0);
+    setUnits(0);
+    setLastResult(null);
+    setShowSuccess(false);
+    try {
+      const res = await fetch(`${API_BASE}/inventory/scan/${encodeURIComponent(trimmed)}`, { headers: getHeaders() });
+      if (!res.ok) {
+        const err = await res.json();
+        setScanError(err.message || "Mahsulot topilmadi");
+      } else {
+        const data = await res.json();
+        setScannedProduct(data);
+        if (data.packSize > 1) setBoxes(1); else setUnits(1);
+      }
+    } catch {
+      setScanError("Server bilan bog'lanishda xatolik");
+    } finally {
+      setScanLoading(false);
+      setScanInput("");
+    }
+  }, []);
+
+  const handleScanKey = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === "Enter") {
+      lookupSku(scanInput);
+    }
+  };
+
+  const handleManualSearch = async () => {
+    await lookupSku(manualSearch);
+    setManualSearch("");
+  };
+
+  const handleSubmitScan = async () => {
+    if (!scannedProduct) return;
+    const totalUnits = (boxes * scannedProduct.packSize) + units;
+    if (totalUnits <= 0) {
+      toast({ title: "Miqdor noldan katta bo'lishi kerak", variant: "destructive" });
+      return;
+    }
+    setSubmitLoading(true);
+    try {
+      const res = await fetch(`${API_BASE}/inventory/scan`, {
+        method: "POST",
+        headers: getHeaders(),
+        body: JSON.stringify({ sku: scannedProduct.sku, mode: scanMode, units, boxes }),
+      });
+      if (!res.ok) {
+        const err = await res.json();
+        toast({ title: err.message || "Xatolik yuz berdi", variant: "destructive" });
+      } else {
+        const result: ScanResult = await res.json();
+        setLastResult(result);
+        setShowSuccess(true);
+        setScannedProduct(null);
+        queryClient.invalidateQueries({ queryKey: getListInventoryQueryKey() });
+        queryClient.invalidateQueries({ queryKey: getListStockMovementsQueryKey() });
+        setTimeout(() => {
+          setShowSuccess(false);
+          setLastResult(null);
+          scanInputRef.current?.focus();
+        }, 2500);
+      }
+    } catch {
+      toast({ title: "Server bilan bog'lanishda xatolik", variant: "destructive" });
+    } finally {
+      setSubmitLoading(false);
+    }
+  };
+
+  const clearScan = () => {
+    setScannedProduct(null);
+    setScanError("");
+    setScanInput("");
+    setBoxes(0);
+    setUnits(0);
+    setLastResult(null);
+    setShowSuccess(false);
+    setTimeout(() => scanInputRef.current?.focus(), 50);
   };
 
   return (
@@ -71,11 +207,201 @@ export default function Inventory() {
             <Boxes className="h-4 w-4" /> Barcha Zaxira
           </TabsTrigger>
           <TabsTrigger value="low" className="flex items-center gap-2">
-            <AlertTriangle className="h-4 w-4" /> Kam Zaxira Ogohlantirishlari
+            <AlertTriangle className="h-4 w-4" /> Kam Zaxira
+          </TabsTrigger>
+          <TabsTrigger value="scan" className="flex items-center gap-2">
+            <ScanBarcode className="h-4 w-4" /> Skaner
           </TabsTrigger>
         </TabsList>
-        
-        <TabsContent value={activeTab} className="mt-0">
+
+        {/* ─── SCAN TAB ─── */}
+        <TabsContent value="scan" className="mt-0">
+          <div className="max-w-xl mx-auto space-y-4">
+
+            {/* Mode toggle */}
+            <div className="flex gap-2">
+              <Button
+                variant={scanMode === "in" ? "default" : "outline"}
+                className={`flex-1 gap-2 text-base font-semibold h-12 ${scanMode === "in" ? "bg-emerald-600 hover:bg-emerald-700" : ""}`}
+                onClick={() => { setScanMode("in"); clearScan(); }}
+              >
+                <ArrowDownToLine className="h-5 w-5" /> Qabul qilish
+              </Button>
+              <Button
+                variant={scanMode === "out" ? "default" : "outline"}
+                className={`flex-1 gap-2 text-base font-semibold h-12 ${scanMode === "out" ? "bg-rose-600 hover:bg-rose-700" : ""}`}
+                onClick={() => { setScanMode("out"); clearScan(); }}
+              >
+                <ArrowUpFromLine className="h-5 w-5" /> Chiqim
+              </Button>
+            </div>
+
+            {/* Hidden/auto-focus scan gun input */}
+            <Card className="border-2 border-dashed border-primary/40 bg-primary/5">
+              <CardContent className="pt-4 pb-4">
+                <Label className="text-sm font-semibold text-muted-foreground mb-2 block">
+                  Shtrix-kodni skaner qurilmasi bilan o'qing
+                </Label>
+                <Input
+                  ref={scanInputRef}
+                  value={scanInput}
+                  onChange={(e) => setScanInput(e.target.value)}
+                  onKeyDown={handleScanKey}
+                  placeholder="Skaner kutilmoqda..."
+                  className="font-mono text-lg border-2 border-primary/30 focus:border-primary h-12"
+                  autoComplete="off"
+                  disabled={scanLoading}
+                />
+                <p className="text-xs text-muted-foreground mt-1.5">
+                  Skaner qurilmasi barcode ni o'qiydi va avtomatik topiladi (Enter bilan to'liq)
+                </p>
+              </CardContent>
+            </Card>
+
+            {/* Manual search fallback */}
+            <div className="flex gap-2">
+              <div className="relative flex-1">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                <Input
+                  value={manualSearch}
+                  onChange={(e) => setManualSearch(e.target.value)}
+                  onKeyDown={(e) => e.key === "Enter" && handleManualSearch()}
+                  placeholder="SKU qo'lda kiriting..."
+                  className="pl-9"
+                />
+              </div>
+              <Button variant="outline" onClick={handleManualSearch} disabled={!manualSearch || scanLoading}>
+                Qidirish
+              </Button>
+            </div>
+
+            {/* Loading */}
+            {scanLoading && (
+              <div className="text-center py-6 text-muted-foreground animate-pulse">
+                SKU qidirilmoqda...
+              </div>
+            )}
+
+            {/* Error */}
+            {scanError && (
+              <Card className="border-red-200 bg-red-50 dark:bg-red-900/20">
+                <CardContent className="pt-4 pb-4 flex items-center gap-3">
+                  <AlertTriangle className="h-5 w-5 text-red-500 shrink-0" />
+                  <span className="text-red-700 dark:text-red-400 font-medium">{scanError}</span>
+                  <Button size="sm" variant="ghost" className="ml-auto" onClick={clearScan}>
+                    <X className="h-4 w-4" />
+                  </Button>
+                </CardContent>
+              </Card>
+            )}
+
+            {/* Success flash */}
+            {showSuccess && lastResult && (
+              <Card className="border-emerald-300 bg-emerald-50 dark:bg-emerald-900/20 animate-in fade-in-0 slide-in-from-bottom-2">
+                <CardContent className="pt-4 pb-4">
+                  <div className="flex items-center gap-3 mb-2">
+                    <CheckCircle2 className="h-6 w-6 text-emerald-600 shrink-0" />
+                    <span className="font-bold text-emerald-800 dark:text-emerald-300 text-lg">
+                      {lastResult.mode === "in" ? "Qabul qilindi!" : "Chiqim amalga oshirildi!"}
+                    </span>
+                  </div>
+                  <p className="font-semibold">{lastResult.productName}</p>
+                  <p className="text-sm text-muted-foreground">
+                    {lastResult.mode === "in" ? "+" : "-"}{lastResult.addedUnits} {lastResult.unit} &nbsp;|&nbsp;
+                    Oldingi: {lastResult.previousStock} → Yangi: {lastResult.newStock}
+                  </p>
+                </CardContent>
+              </Card>
+            )}
+
+            {/* Found product card + quantity form */}
+            {scannedProduct && !showSuccess && (
+              <Card className="border-2 border-primary/20 shadow-md">
+                <CardContent className="pt-5 pb-5 space-y-4">
+                  <div className="flex items-start justify-between">
+                    <div>
+                      <h2 className="text-xl font-bold">{scannedProduct.name}</h2>
+                      <p className="text-sm text-muted-foreground font-mono">{scannedProduct.sku}</p>
+                      <div className="flex gap-2 mt-1.5 flex-wrap">
+                        <Badge variant="outline">{scannedProduct.unit}</Badge>
+                        {scannedProduct.packSize > 1 && (
+                          <Badge variant="outline" className="bg-blue-50 text-blue-700 border-blue-200">
+                            {scannedProduct.packSize} dona/quti
+                          </Badge>
+                        )}
+                        <Badge
+                          variant="outline"
+                          className={scannedProduct.isLowStock
+                            ? "bg-red-50 text-red-700 border-red-200"
+                            : "bg-emerald-50 text-emerald-700 border-emerald-200"}
+                        >
+                          Zaxirada: {scannedProduct.currentStock}
+                        </Badge>
+                      </div>
+                    </div>
+                    <Button size="sm" variant="ghost" onClick={clearScan}>
+                      <X className="h-4 w-4" />
+                    </Button>
+                  </div>
+
+                  <div className={`p-3 rounded-lg text-sm font-medium ${scanMode === "in" ? "bg-emerald-50 text-emerald-700" : "bg-rose-50 text-rose-700"}`}>
+                    {scanMode === "in" ? "▼ Qabul rejimi — zaxiraga qo'shiladi" : "▲ Chiqim rejimi — zaxiradan ayriladi"}
+                  </div>
+
+                  {scannedProduct.packSize > 1 && (
+                    <div className="space-y-1.5">
+                      <Label>Quti soni <span className="text-muted-foreground font-normal">(× {scannedProduct.packSize} dona)</span></Label>
+                      <Input
+                        type="number"
+                        min={0}
+                        value={boxes}
+                        onChange={(e) => setBoxes(Math.max(0, Number(e.target.value)))}
+                        className="text-lg font-semibold"
+                      />
+                    </div>
+                  )}
+
+                  <div className="space-y-1.5">
+                    <Label>
+                      {scannedProduct.packSize > 1 ? "Qo'shimcha dona (yengulik)" : "Dona soni"}
+                    </Label>
+                    <Input
+                      type="number"
+                      min={0}
+                      value={units}
+                      onChange={(e) => setUnits(Math.max(0, Number(e.target.value)))}
+                      className="text-lg font-semibold"
+                    />
+                  </div>
+
+                  {(boxes > 0 || units > 0) && (
+                    <p className="text-sm text-muted-foreground bg-muted/50 rounded px-3 py-1.5">
+                      Jami: <strong>{boxes * scannedProduct.packSize + units} {scannedProduct.unit}</strong>
+                      {scannedProduct.packSize > 1 && boxes > 0 && (
+                        <> ({boxes} quti × {scannedProduct.packSize}{units > 0 ? ` + ${units} dona` : ""})</>
+                      )}
+                    </p>
+                  )}
+
+                  <Button
+                    className={`w-full h-12 text-base font-semibold ${scanMode === "in" ? "bg-emerald-600 hover:bg-emerald-700" : "bg-rose-600 hover:bg-rose-700"}`}
+                    onClick={handleSubmitScan}
+                    disabled={submitLoading || (boxes === 0 && units === 0)}
+                  >
+                    {submitLoading
+                      ? "Saqlanmoqda..."
+                      : scanMode === "in"
+                        ? `Qabul qilish — ${boxes * scannedProduct.packSize + units} ${scannedProduct.unit}`
+                        : `Chiqim — ${boxes * scannedProduct.packSize + units} ${scannedProduct.unit}`}
+                  </Button>
+                </CardContent>
+              </Card>
+            )}
+          </div>
+        </TabsContent>
+
+        {/* ─── STOCK LIST TABS ─── */}
+        <TabsContent value={activeTab === "scan" ? "__never__" : activeTab} className="mt-0">
           <Card className="border-none shadow-md shadow-black/5 overflow-hidden">
             <div className="overflow-x-auto">
               <table className="w-full text-sm text-left">
@@ -102,11 +428,11 @@ export default function Inventory() {
                       </td>
                     </tr>
                   ) : (
-                    inventory.map((item) => (
-                      <tr key={item.id} className={`hover:bg-muted/30 transition-colors ${item.isLowStock ? 'bg-red-50/50 dark:bg-red-900/10' : ''}`}>
+                    inventory.map((item: any) => (
+                      <tr key={item.id} className={`hover:bg-muted/30 transition-colors ${item.isLowStock ? "bg-red-50/50 dark:bg-red-900/10" : ""}`}>
                         <td className="px-6 py-4 font-medium">{item.productName}</td>
                         <td className="px-6 py-4 font-mono text-muted-foreground">{item.sku}</td>
-                        <td className={`px-6 py-4 text-right font-bold ${item.isLowStock ? 'text-red-600' : 'text-emerald-600'}`}>
+                        <td className={`px-6 py-4 text-right font-bold ${item.isLowStock ? "text-red-600" : "text-emerald-600"}`}>
                           {item.quantity}
                         </td>
                         <td className="px-6 py-4 text-right text-muted-foreground">{item.minStockLevel}</td>
@@ -132,58 +458,65 @@ export default function Inventory() {
         </TabsContent>
       </Tabs>
 
-      <div className="mt-8">
-        <h2 className="text-xl font-bold font-display text-foreground mb-4 flex items-center gap-2">
-          <History className="h-5 w-5" /> Harakat tarixi
-        </h2>
-        <Card className="border-none shadow-md shadow-black/5 overflow-hidden">
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm text-left">
-              <thead className="bg-muted/50 text-muted-foreground font-medium border-b border-border">
-                <tr>
-                  <th className="px-6 py-4">Sana</th>
-                  <th className="px-6 py-4">Mahsulot</th>
-                  <th className="px-6 py-4">Turi</th>
-                  <th className="px-6 py-4 text-right">Miqdor</th>
-                  <th className="px-6 py-4">Sabab</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border bg-card">
-                {movementsLoading ? (
+      {/* ─── MOVEMENT HISTORY ─── */}
+      {activeTab !== "scan" && (
+        <div className="mt-8">
+          <h2 className="text-xl font-bold font-display text-foreground mb-4 flex items-center gap-2">
+            <History className="h-5 w-5" /> Harakat tarixi
+          </h2>
+          <Card className="border-none shadow-md shadow-black/5 overflow-hidden">
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm text-left">
+                <thead className="bg-muted/50 text-muted-foreground font-medium border-b border-border">
                   <tr>
-                    <td colSpan={5} className="px-6 py-8 text-center text-muted-foreground">Harakatlar yuklanmoqda...</td>
+                    <th className="px-6 py-4">Sana</th>
+                    <th className="px-6 py-4">Mahsulot</th>
+                    <th className="px-6 py-4">Turi</th>
+                    <th className="px-6 py-4 text-right">Miqdor</th>
+                    <th className="px-6 py-4">Sabab</th>
                   </tr>
-                ) : movements.length === 0 ? (
-                  <tr>
-                    <td colSpan={5} className="px-6 py-8 text-center text-muted-foreground">So'nggi harakatlar yo'q.</td>
-                  </tr>
-                ) : (
-                  movements.slice(0, 10).map((movement) => (
-                    <tr key={movement.id} className="hover:bg-muted/30 transition-colors">
-                      <td className="px-6 py-4 text-muted-foreground">{format(new Date(movement.createdAt), 'MMM dd, HH:mm')}</td>
-                      <td className="px-6 py-4 font-medium">{movement.productName}</td>
-                      <td className="px-6 py-4">
-                        <Badge variant="outline" className={
-                          movement.type === 'in' ? 'bg-emerald-100 text-emerald-700' :
-                          movement.type === 'out' ? 'bg-blue-100 text-blue-700' :
-                          'bg-amber-100 text-amber-700'
-                        }>
-                          {movement.type.toUpperCase()}
-                        </Badge>
-                      </td>
-                      <td className={`px-6 py-4 text-right font-bold ${movement.type === 'out' ? 'text-red-600' : 'text-emerald-600'}`}>
-                        {movement.type === 'out' ? '-' : '+'}{movement.quantity}
-                      </td>
-                      <td className="px-6 py-4 text-muted-foreground">{movement.reason || '-'}</td>
+                </thead>
+                <tbody className="divide-y divide-border bg-card">
+                  {movementsLoading ? (
+                    <tr>
+                      <td colSpan={5} className="px-6 py-8 text-center text-muted-foreground">Harakatlar yuklanmoqda...</td>
                     </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
-          </div>
-        </Card>
-      </div>
+                  ) : movements.length === 0 ? (
+                    <tr>
+                      <td colSpan={5} className="px-6 py-8 text-center text-muted-foreground">So'nggi harakatlar yo'q.</td>
+                    </tr>
+                  ) : (
+                    movements.slice(0, 10).map((movement: any) => (
+                      <tr key={movement.id} className="hover:bg-muted/30 transition-colors">
+                        <td className="px-6 py-4 text-muted-foreground">{format(new Date(movement.createdAt), "MMM dd, HH:mm")}</td>
+                        <td className="px-6 py-4 font-medium">{movement.productName}</td>
+                        <td className="px-6 py-4">
+                          <Badge
+                            variant="outline"
+                            className={
+                              movement.type === "in" ? "bg-emerald-100 text-emerald-700" :
+                              movement.type === "out" ? "bg-blue-100 text-blue-700" :
+                              "bg-amber-100 text-amber-700"
+                            }
+                          >
+                            {movement.type === "in" ? "Qabul" : movement.type === "out" ? "Chiqim" : "Sozlash"}
+                          </Badge>
+                        </td>
+                        <td className={`px-6 py-4 text-right font-bold ${movement.type === "out" ? "text-red-600" : "text-emerald-600"}`}>
+                          {movement.type === "out" ? "-" : "+"}{movement.quantity}
+                        </td>
+                        <td className="px-6 py-4 text-muted-foreground">{movement.reason || "-"}</td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </Card>
+        </div>
+      )}
 
+      {/* ─── ADJUST DIALOG ─── */}
       <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
         <DialogContent>
           <DialogHeader>
@@ -192,16 +525,16 @@ export default function Inventory() {
           <div className="space-y-4 py-4">
             <div className="space-y-2">
               <Label>Yangi miqdor</Label>
-              <Input 
-                type="number" 
-                value={adjustQty} 
+              <Input
+                type="number"
+                value={adjustQty}
                 onChange={(e) => setAdjustQty(Number(e.target.value))}
                 min={0}
               />
             </div>
             <div className="space-y-2">
               <Label>Sozlash sababi</Label>
-              <Input 
+              <Input
                 placeholder="masalan: Qo'lda zaxira hisoblash"
                 value={adjustReason}
                 onChange={(e) => setAdjustReason(e.target.value)}

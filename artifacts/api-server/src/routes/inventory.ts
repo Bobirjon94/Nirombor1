@@ -72,6 +72,109 @@ router.put("/inventory/:productId", requireRole("admin"), async (req, res): Prom
   });
 });
 
+// Scan gun endpoint: look up product by SKU and return with stock + pack info
+router.get("/inventory/scan/:sku", requireAuth, async (req, res): Promise<void> => {
+  const sku = Array.isArray(req.params.sku) ? req.params.sku[0] : req.params.sku;
+
+  const [product] = await db
+    .select({
+      id: productsTable.id,
+      name: productsTable.name,
+      sku: productsTable.sku,
+      unit: productsTable.unit,
+      packSize: productsTable.packSize,
+      minStockLevel: productsTable.minStockLevel,
+      quantity: inventoryTable.quantity,
+      productId: inventoryTable.productId,
+    })
+    .from(productsTable)
+    .leftJoin(inventoryTable, eq(inventoryTable.productId, productsTable.id))
+    .where(eq(productsTable.sku, sku));
+
+  if (!product) {
+    res.status(404).json({ message: `SKU topilmadi: ${sku}` });
+    return;
+  }
+
+  res.json({
+    id: product.id,
+    name: product.name,
+    sku: product.sku,
+    unit: product.unit,
+    packSize: product.packSize ?? 1,
+    currentStock: product.quantity ?? 0,
+    minStockLevel: product.minStockLevel,
+    isLowStock: (product.quantity ?? 0) <= product.minStockLevel,
+  });
+});
+
+// Scan-based stock movement: add or remove stock by SKU
+router.post("/inventory/scan", requireRole("admin"), async (req, res): Promise<void> => {
+  const { sku, mode, units, boxes } = req.body;
+  // mode: "in" | "out"
+  // units: number of individual units
+  // boxes: number of boxes (multiplied by packSize on the server)
+
+  if (!sku || !mode) {
+    res.status(400).json({ message: "sku and mode are required" });
+    return;
+  }
+
+  const [product] = await db.select().from(productsTable).where(eq(productsTable.sku, sku));
+  if (!product) {
+    res.status(404).json({ message: `SKU topilmadi: ${sku}` });
+    return;
+  }
+
+  const packSize = product.packSize ?? 1;
+  const boxUnits = (Number(boxes) || 0) * packSize;
+  const looseUnits = Number(units) || 0;
+  const totalUnits = boxUnits + looseUnits;
+
+  if (totalUnits <= 0) {
+    res.status(400).json({ message: "Miqdor noldan katta bo'lishi kerak" });
+    return;
+  }
+
+  const [existing] = await db.select().from(inventoryTable).where(eq(inventoryTable.productId, product.id));
+  if (!existing) {
+    res.status(404).json({ message: "Inventory yozuvi topilmadi" });
+    return;
+  }
+
+  let newQty: number;
+  if (mode === "in") {
+    newQty = existing.quantity + totalUnits;
+  } else {
+    newQty = Math.max(0, existing.quantity - totalUnits);
+  }
+
+  const [updated] = await db.update(inventoryTable)
+    .set({ quantity: newQty, lastUpdated: new Date() })
+    .where(eq(inventoryTable.productId, product.id))
+    .returning();
+
+  const boxDesc = Number(boxes) > 0 ? ` (${boxes} quti × ${packSize})` : "";
+  await db.insert(stockMovementsTable).values({
+    productId: product.id,
+    type: mode,
+    quantity: totalUnits,
+    reason: `Skanerdan: ${mode === "in" ? "Qabul" : "Chiqim"} — ${totalUnits} ${product.unit}${boxDesc}`,
+  });
+
+  res.json({
+    productId: product.id,
+    productName: product.name,
+    sku: product.sku,
+    unit: product.unit,
+    packSize,
+    previousStock: existing.quantity,
+    addedUnits: totalUnits,
+    newStock: updated.quantity,
+    mode,
+  });
+});
+
 router.get("/inventory/movements", requireAuth, async (req, res): Promise<void> => {
   const { productId, from, to } = req.query as Record<string, string>;
 

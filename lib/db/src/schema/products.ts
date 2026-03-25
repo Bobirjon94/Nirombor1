@@ -16,6 +16,7 @@ export const productsTable = pgTable("products", {
   imageUrl: text("image_url"),
   isActive: boolean("is_active").notNull().default(true),
   minStockLevel: integer("min_stock_level").notNull().default(10),
+  packSize: integer("pack_size").notNull().default(1),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow().$onUpdate(() => new Date()),
 });
