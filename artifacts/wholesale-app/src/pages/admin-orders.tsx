@@ -1,28 +1,68 @@
-import { useState } from "react";
-import { useListOrders, useRejectOrder, useListUsers, approveOrder } from "@workspace/api-client-react";
+import { useState, useEffect, Fragment } from "react";
+import { useListOrders, useRejectOrder, approveOrder } from "@workspace/api-client-react";
 import { useQueryClient, useMutation } from "@tanstack/react-query";
 import { getListOrdersQueryKey } from "@workspace/api-client-react";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Label } from "@/components/ui/label";
-import { Check, X, FileText, ShoppingCart, Truck, ChevronDown, ChevronUp, Package } from "lucide-react";
+import { Check, X, FileText, ShoppingCart, Truck, ChevronDown, ChevronUp, Package, Star, AlertTriangle, MapPin, Navigation } from "lucide-react";
 import { format } from "date-fns";
 import { useToast } from "@/hooks/use-toast";
+
+interface RankedDriver {
+  id: number;
+  name: string;
+  phone: string | null;
+  activeCount: number;
+  distanceKm: number | null;
+  currentShopName: string | null;
+  recommended: boolean;
+}
+
+function useAvailableDrivers(shopLat: number | null, shopLng: number | null, enabled: boolean) {
+  const [drivers, setDrivers] = useState<RankedDriver[]>([]);
+  const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    if (!enabled) return;
+    setLoading(true);
+    const token = localStorage.getItem("auth_token");
+    const headers: Record<string, string> = token ? { Authorization: `Bearer ${token}` } : {};
+    const params = shopLat != null && shopLng != null
+      ? `?shopLat=${shopLat}&shopLng=${shopLng}`
+      : "";
+    fetch(`/api/drivers/available${params}`, { headers })
+      .then(r => r.json())
+      .then(d => setDrivers(d.drivers || []))
+      .catch(() => setDrivers([]))
+      .finally(() => setLoading(false));
+  }, [enabled, shopLat, shopLng]);
+
+  return { drivers, loading };
+}
 
 export default function AdminOrders() {
   const [statusFilter, setStatusFilter] = useState<string | undefined>(undefined);
   const { data: ordersData, isLoading } = useListOrders({ status: statusFilter as any });
   const orders = ordersData?.orders || [];
-  
-  const { data: driversData } = useListUsers({ role: 'delivery' });
-  const drivers = driversData?.users || [];
 
   const [approveDialogOrder, setApproveDialogOrder] = useState<any>(null);
-  const [selectedDriverId, setSelectedDriverId] = useState<string>("");
+  const [selectedDriverId, setSelectedDriverId] = useState<number | null>(null);
   const [expandedOrder, setExpandedOrder] = useState<number | null>(null);
+
+  const shopLat = approveDialogOrder?.shopLatitude ?? null;
+  const shopLng = approveDialogOrder?.shopLongitude ?? null;
+  const { drivers, loading: driversLoading } = useAvailableDrivers(shopLat, shopLng, !!approveDialogOrder);
+
+  // Auto-select recommended driver when the list loads
+  useEffect(() => {
+    if (drivers.length > 0 && selectedDriverId === null) {
+      const rec = drivers.find(d => d.recommended);
+      if (rec) setSelectedDriverId(rec.id);
+    }
+  }, [drivers]);
 
   const queryClient = useQueryClient();
   const { toast } = useToast();
@@ -38,7 +78,7 @@ export default function AdminOrders() {
       toast({ title: "Buyurtma tasdiqlandi va haydovchiga tayinlandi" });
       queryClient.invalidateQueries({ queryKey: getListOrdersQueryKey() });
       setApproveDialogOrder(null);
-      setSelectedDriverId("");
+      setSelectedDriverId(null);
     }
   });
 
@@ -53,10 +93,15 @@ export default function AdminOrders() {
 
   const handleApprove = () => {
     if (!approveDialogOrder) return;
-    approveMutation.mutate({ 
+    approveMutation.mutate({
       id: approveDialogOrder.id,
-      driverId: selectedDriverId && selectedDriverId !== "none" ? Number(selectedDriverId) : undefined
+      driverId: selectedDriverId ?? undefined,
     });
+  };
+
+  const openApproveDialog = (order: any) => {
+    setApproveDialogOrder(order);
+    setSelectedDriverId(null);
   };
 
   const formatCurrency = (val: number) => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(val);
@@ -70,7 +115,7 @@ export default function AdminOrders() {
   ];
 
   const getStatusColor = (status: string) => {
-    switch(status) {
+    switch (status) {
       case 'pending': return 'bg-amber-100 text-amber-700 border-amber-200';
       case 'approved': return 'bg-emerald-100 text-emerald-700 border-emerald-200';
       case 'delivered': return 'bg-zinc-800 text-zinc-100 border-zinc-700';
@@ -80,7 +125,7 @@ export default function AdminOrders() {
   };
 
   const getStatusLabel = (status: string) => {
-    switch(status) {
+    switch (status) {
       case 'pending': return 'Kutilmoqda';
       case 'approved': return 'Tasdiqlangan';
       case 'delivered': return 'Yetkazilgan';
@@ -89,6 +134,14 @@ export default function AdminOrders() {
       default: return status;
     }
   };
+
+  const getDriverBusynessColor = (count: number) => {
+    if (count === 0) return "text-emerald-600";
+    if (count <= 2) return "text-amber-600";
+    return "text-red-600";
+  };
+
+  const selectedDriver = drivers.find(d => d.id === selectedDriverId);
 
   return (
     <div className="space-y-6">
@@ -99,7 +152,7 @@ export default function AdminOrders() {
 
       <div className="flex gap-2 pb-2 overflow-x-auto hide-scrollbar">
         {statusOptions.map((opt) => (
-          <Button 
+          <Button
             key={opt.label}
             variant={statusFilter === opt.value ? 'default' : 'outline'}
             className="rounded-full px-5 whitespace-nowrap"
@@ -137,10 +190,10 @@ export default function AdminOrders() {
                 </tr>
               ) : (
                 orders.map((order) => (
-                  <>
-                    <tr key={order.id} className="hover:bg-muted/30 transition-colors">
+                  <Fragment key={order.id}>
+                    <tr className="hover:bg-muted/30 transition-colors">
                       <td className="px-6 py-4">
-                        <button 
+                        <button
                           className="font-mono font-medium text-primary hover:underline flex items-center gap-1"
                           onClick={() => setExpandedOrder(expandedOrder === order.id ? null : order.id)}
                         >
@@ -151,6 +204,11 @@ export default function AdminOrders() {
                       <td className="px-6 py-4">
                         <div className="font-semibold">{order.shopName}</div>
                         {order.agentName && <div className="text-xs text-muted-foreground">Agent: {order.agentName}</div>}
+                        {(order as any).shopLatitude && (
+                          <div className="text-xs text-primary/70 flex items-center gap-1 mt-0.5">
+                            <MapPin className="h-2.5 w-2.5" /> Manzil mavjud
+                          </div>
+                        )}
                       </td>
                       <td className="px-6 py-4 text-muted-foreground">
                         {format(new Date(order.createdAt), 'dd.MM.yyyy HH:mm')}
@@ -166,16 +224,16 @@ export default function AdminOrders() {
                       <td className="px-6 py-4 text-right">
                         {order.status === 'pending' && (
                           <div className="flex items-center justify-end gap-2">
-                            <Button 
-                              size="sm" 
+                            <Button
+                              size="sm"
                               className="bg-emerald-500 hover:bg-emerald-600 text-white"
-                              onClick={() => { setApproveDialogOrder(order); setSelectedDriverId(""); }}
+                              onClick={() => openApproveDialog(order)}
                             >
                               <Check className="h-4 w-4 mr-1" /> Tasdiqlash
                             </Button>
-                            <Button 
-                              size="sm" 
-                              variant="outline" 
+                            <Button
+                              size="sm"
+                              variant="outline"
                               className="text-red-500 hover:text-red-600 hover:bg-red-50"
                               onClick={() => rejectMutation.mutate({ id: order.id, data: { reason: "Admin rad etdi" } })}
                               disabled={rejectMutation.isPending}
@@ -193,7 +251,7 @@ export default function AdminOrders() {
                       </td>
                     </tr>
                     {expandedOrder === order.id && (
-                      <tr key={`${order.id}-expanded`} className="bg-muted/20">
+                      <tr className="bg-muted/20">
                         <td colSpan={6} className="px-6 py-4">
                           <div className="space-y-2">
                             <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-3">Buyurtma tarkibi</p>
@@ -215,15 +273,13 @@ export default function AdminOrders() {
                               </div>
                             ))}
                             <div className="flex justify-end pt-2">
-                              <div className="text-right">
-                                <p className="text-sm text-muted-foreground">Jami: <span className="font-bold text-foreground text-base">{formatCurrency(order.total)}</span></p>
-                              </div>
+                              <p className="text-sm text-muted-foreground">Jami: <span className="font-bold text-foreground text-base">{formatCurrency(order.total)}</span></p>
                             </div>
                           </div>
                         </td>
                       </tr>
                     )}
-                  </>
+                  </Fragment>
                 ))
               )}
             </tbody>
@@ -231,49 +287,144 @@ export default function AdminOrders() {
         </div>
       </Card>
 
-      {/* Approve + Assign Driver Dialog */}
-      <Dialog open={!!approveDialogOrder} onOpenChange={(o) => { if (!o) { setApproveDialogOrder(null); setSelectedDriverId(""); }}}>
-        <DialogContent className="max-w-md">
+      {/* Approve + Smart Driver Assignment Dialog */}
+      <Dialog open={!!approveDialogOrder} onOpenChange={(o) => { if (!o) { setApproveDialogOrder(null); setSelectedDriverId(null); } }}>
+        <DialogContent className="max-w-lg">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <Check className="h-5 w-5 text-emerald-500" />
               Buyurtmani tasdiqlash
             </DialogTitle>
           </DialogHeader>
-          
+
           {approveDialogOrder && (
-            <div className="space-y-4 py-2">
+            <div className="space-y-4 py-2 max-h-[70vh] overflow-y-auto pr-1">
+              {/* Order summary */}
               <div className="bg-muted/50 rounded-xl p-4 border border-border">
                 <p className="text-sm font-mono text-muted-foreground">{approveDialogOrder.orderNumber}</p>
                 <p className="font-bold text-lg">{approveDialogOrder.shopName}</p>
                 <p className="text-primary font-bold text-xl">{formatCurrency(approveDialogOrder.total)}</p>
+                {shopLat && shopLng && (
+                  <div className="flex items-center gap-1 mt-1 text-xs text-muted-foreground">
+                    <MapPin className="h-3 w-3 text-primary" />
+                    <span>Do'kon manzili tizimda mavjud — eng yaqin haydovchi tavsiya etiladi</span>
+                  </div>
+                )}
+                {!shopLat && (
+                  <div className="flex items-center gap-1 mt-1 text-xs text-amber-600">
+                    <AlertTriangle className="h-3 w-3" />
+                    <span>Do'kon manzili kiritilmagan — masofaga asoslanmaydi</span>
+                  </div>
+                )}
               </div>
-              
+
+              {/* Smart driver picker */}
               <div className="space-y-2">
-                <Label className="flex items-center gap-2">
+                <Label className="flex items-center gap-2 font-semibold">
                   <Truck className="h-4 w-4 text-primary" />
-                  Haydovchi tayinlash (ixtiyoriy)
+                  Haydovchi tayinlash
                 </Label>
-                <Select value={selectedDriverId} onValueChange={setSelectedDriverId}>
-                  <SelectTrigger className="w-full">
-                    <SelectValue placeholder="Haydovchini tanlang..." />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="none">Haydovchi tayinlanmagan</SelectItem>
-                    {drivers.map(d => (
-                      <SelectItem key={d.id} value={d.id.toString()}>
-                        {d.name} {d.phone ? `(${d.phone})` : ""}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-                {selectedDriverId && selectedDriverId !== "none" && (
-                  <p className="text-xs text-emerald-600 font-medium">✓ Haydovchi darhol xabardor qilinadi</p>
-                )}
-                {(!selectedDriverId || selectedDriverId === "none") && (
-                  <p className="text-xs text-muted-foreground">Keyinroq "Yetkazib berish" sahifasidan haydovchi tayinlash mumkin</p>
+
+                {driversLoading ? (
+                  <div className="text-sm text-muted-foreground py-4 text-center">Haydovchilar yuklanmoqda...</div>
+                ) : drivers.length === 0 ? (
+                  <div className="text-sm text-muted-foreground py-4 text-center">Haydovchilar topilmadi</div>
+                ) : (
+                  <div className="space-y-2">
+                    {/* No driver option */}
+                    <button
+                      type="button"
+                      onClick={() => setSelectedDriverId(null)}
+                      className={`w-full flex items-center gap-3 p-3 rounded-xl border transition-all text-left ${
+                        selectedDriverId === null
+                          ? "border-primary bg-primary/5 ring-1 ring-primary"
+                          : "border-border hover:border-muted-foreground/40 bg-card"
+                      }`}
+                    >
+                      <div className={`h-9 w-9 rounded-full flex items-center justify-center shrink-0 ${selectedDriverId === null ? "bg-primary/20" : "bg-muted"}`}>
+                        <Truck className="h-4 w-4 text-muted-foreground" />
+                      </div>
+                      <div className="flex-1">
+                        <p className="text-sm font-medium">Haydovchi tayinlanmagan</p>
+                        <p className="text-xs text-muted-foreground">Keyinroq "Yetkazib berish" sahifasidan tayinlash mumkin</p>
+                      </div>
+                    </button>
+
+                    {/* Ranked drivers */}
+                    {drivers.map((driver, idx) => {
+                      const isSelected = selectedDriverId === driver.id;
+                      return (
+                        <button
+                          key={driver.id}
+                          type="button"
+                          onClick={() => setSelectedDriverId(driver.id)}
+                          className={`w-full flex items-center gap-3 p-3 rounded-xl border transition-all text-left ${
+                            isSelected
+                              ? "border-primary bg-primary/5 ring-1 ring-primary"
+                              : driver.recommended
+                                ? "border-emerald-300 bg-emerald-50/50 hover:border-emerald-400"
+                                : "border-border hover:border-muted-foreground/40 bg-card"
+                          }`}
+                        >
+                          {/* Avatar / rank */}
+                          <div className={`h-9 w-9 rounded-full flex items-center justify-center shrink-0 font-bold text-sm ${
+                            driver.recommended ? "bg-emerald-100 text-emerald-700" : "bg-muted text-muted-foreground"
+                          }`}>
+                            {idx + 1}
+                          </div>
+
+                          <div className="flex-1 min-w-0">
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <span className="font-semibold text-sm">{driver.name}</span>
+                              {driver.recommended && (
+                                <span className="flex items-center gap-0.5 text-[10px] font-bold bg-emerald-100 text-emerald-700 px-1.5 py-0.5 rounded-full">
+                                  <Star className="h-2.5 w-2.5" /> Tavsiya etiladi
+                                </span>
+                              )}
+                              {driver.activeCount >= 3 && (
+                                <span className="text-[10px] font-bold bg-red-100 text-red-600 px-1.5 py-0.5 rounded-full">Band</span>
+                              )}
+                            </div>
+                            <div className="flex items-center gap-3 mt-0.5">
+                              <span className={`text-xs font-medium ${getDriverBusynessColor(driver.activeCount)}`}>
+                                {driver.activeCount === 0
+                                  ? "Bo'sh"
+                                  : `${driver.activeCount} ta faol yetkazib berish`}
+                              </span>
+                              {driver.distanceKm != null && shopLat && (
+                                <span className="flex items-center gap-0.5 text-xs text-muted-foreground">
+                                  <Navigation className="h-3 w-3" />
+                                  {driver.distanceKm === 0
+                                    ? "Eng yaqin (bo'sh)"
+                                    : `~${driver.distanceKm} km`}
+                                </span>
+                              )}
+                            </div>
+                            {driver.currentShopName && (
+                              <p className="text-xs text-muted-foreground/70 mt-0.5 truncate">
+                                Hozir: {driver.currentShopName}
+                              </p>
+                            )}
+                          </div>
+
+                          {isSelected && (
+                            <Check className="h-4 w-4 text-primary shrink-0" />
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
                 )}
               </div>
+
+              {selectedDriver && (
+                <div className="bg-emerald-50 border border-emerald-200 rounded-xl p-3">
+                  <p className="text-xs text-emerald-700 font-medium">
+                    ✓ <strong>{selectedDriver.name}</strong> darhol xabardor qilinadi
+                    {selectedDriver.recommended && " — tizim tavsiyasi"}
+                  </p>
+                </div>
+              )}
 
               <div className="bg-amber-50 border border-amber-200 rounded-xl p-3">
                 <p className="text-xs text-amber-700 font-medium">⚠️ Tasdiqlangandan so'ng ombordan mahsulotlar yechiladi</p>
@@ -282,12 +433,12 @@ export default function AdminOrders() {
           )}
 
           <DialogFooter>
-            <Button variant="outline" onClick={() => { setApproveDialogOrder(null); setSelectedDriverId(""); }}>
+            <Button variant="outline" onClick={() => { setApproveDialogOrder(null); setSelectedDriverId(null); }}>
               Bekor qilish
             </Button>
-            <Button 
+            <Button
               className="bg-emerald-600 hover:bg-emerald-700 text-white"
-              onClick={handleApprove} 
+              onClick={handleApprove}
               disabled={approveMutation.isPending}
             >
               <Check className="h-4 w-4 mr-2" />

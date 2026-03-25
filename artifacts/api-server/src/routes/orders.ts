@@ -59,6 +59,8 @@ router.get("/orders", requireAuth, async (req, res): Promise<void> => {
     createdAt: ordersTable.createdAt,
     updatedAt: ordersTable.updatedAt,
     shopName: shopsTable.name,
+    shopLatitude: shopsTable.latitude,
+    shopLongitude: shopsTable.longitude,
     agentName: usersTable.name,
   }).from(ordersTable)
     .leftJoin(shopsTable, eq(ordersTable.shopId, shopsTable.id))
@@ -89,6 +91,8 @@ router.get("/orders", requireAuth, async (req, res): Promise<void> => {
       return {
         ...order,
         shopName: order.shopName || "",
+        shopLatitude: (order as any).shopLatitude ?? null,
+        shopLongitude: (order as any).shopLongitude ?? null,
         agentName: order.agentName || null,
         subtotal: parseFloat(String(order.subtotal)),
         discount: parseFloat(String(order.discount)),
