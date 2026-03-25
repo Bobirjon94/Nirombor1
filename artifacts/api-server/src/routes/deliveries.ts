@@ -20,6 +20,8 @@ async function getDeliveryFull(deliveryId: number) {
     shopId: order?.shopId || 0,
     shopName: shop?.name || "",
     shopAddress: shop?.address || "",
+    shopLatitude: shop?.latitude || null,
+    shopLongitude: shop?.longitude || null,
     driverName: driver?.name || null,
   };
 }
@@ -55,6 +57,8 @@ router.get("/deliveries", requireAuth, async (req, res): Promise<void> => {
       shopId: order?.shopId || 0,
       shopName: shop?.name || "",
       shopAddress: shop?.address || "",
+      shopLatitude: shop?.latitude || null,
+      shopLongitude: shop?.longitude || null,
       driverName: driver?.name || null,
     };
   }));
@@ -119,6 +123,36 @@ router.put("/deliveries/:id/status", requireAuth, async (req, res): Promise<void
   }
 
   res.json(delivery);
+});
+
+router.get("/deliveries/my-stats", requireAuth, async (req, res): Promise<void> => {
+  if (req.userRole !== "delivery") {
+    res.json({ assigned: 0, inTransit: 0, delivered: 0 });
+    return;
+  }
+
+  const myDeliveries = await db.select().from(deliveriesTable)
+    .where(eq(deliveriesTable.driverId, req.userId!));
+
+  res.json({
+    assigned: myDeliveries.filter(d => d.status === "assigned").length,
+    inTransit: myDeliveries.filter(d => d.status === "in_transit").length,
+    delivered: myDeliveries.filter(d => d.status === "delivered").length,
+  });
+});
+
+router.get("/deliveries/my-count", requireAuth, async (req, res): Promise<void> => {
+  if (req.userRole !== "delivery") {
+    res.json({ count: 0 });
+    return;
+  }
+  
+  const myDeliveries = await db.select().from(deliveriesTable)
+    .where(eq(deliveriesTable.driverId, req.userId!));
+  
+  const assignedCount = myDeliveries.filter(d => d.status === "assigned").length;
+  
+  res.json({ count: assignedCount, total: myDeliveries.length });
 });
 
 export default router;

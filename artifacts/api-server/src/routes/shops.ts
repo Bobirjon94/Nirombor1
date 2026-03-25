@@ -57,7 +57,7 @@ router.get("/shops", requireAuth, async (req, res): Promise<void> => {
 });
 
 router.post("/shops", requireRole("admin"), async (req, res): Promise<void> => {
-  const { name, address, phone, email, agentId, ownerId, isActive } = req.body;
+  const { name, address, phone, email, agentId, ownerId, isActive, latitude, longitude } = req.body;
 
   if (!name || !address) {
     res.status(400).json({ message: "Name and address are required" });
@@ -65,7 +65,7 @@ router.post("/shops", requireRole("admin"), async (req, res): Promise<void> => {
   }
 
   const [shop] = await db.insert(shopsTable)
-    .values({ name, address, phone, email, agentId: agentId ?? null, ownerId: ownerId ?? null, isActive: isActive ?? true })
+    .values({ name, address, phone, email, agentId: agentId ?? null, ownerId: ownerId ?? null, isActive: isActive ?? true, latitude: latitude ?? null, longitude: longitude ?? null })
     .returning();
 
   res.status(201).json({ ...shop, agentName: null, ownerName: null, totalOrders: 0, totalRevenue: 0 });
@@ -88,10 +88,10 @@ router.put("/shops/:id", requireRole("admin"), async (req, res): Promise<void> =
   const raw = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
   const id = parseInt(raw, 10);
 
-  const { name, address, phone, email, agentId, ownerId, isActive } = req.body;
+  const { name, address, phone, email, agentId, ownerId, isActive, latitude, longitude } = req.body;
 
   await db.update(shopsTable)
-    .set({ name, address, phone, email, agentId: agentId ?? null, ownerId: ownerId ?? null, isActive })
+    .set({ name, address, phone, email, agentId: agentId ?? null, ownerId: ownerId ?? null, isActive, latitude: latitude ?? null, longitude: longitude ?? null })
     .where(eq(shopsTable.id, id));
 
   const shop = await getShopWithStats(id);

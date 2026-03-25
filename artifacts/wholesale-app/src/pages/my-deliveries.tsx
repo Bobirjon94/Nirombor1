@@ -87,6 +87,16 @@ export default function MyDeliveries() {
                           <MapPin className="h-4 w-4 shrink-0 mt-0.5" />
                           <span className="text-sm leading-tight">{delivery.shopAddress}</span>
                         </div>
+                        {(delivery as any).shopLatitude && (delivery as any).shopLongitude && (
+                          <a
+                            href={`https://maps.google.com/?q=${(delivery as any).shopLatitude},${(delivery as any).shopLongitude}`}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="mt-2 inline-flex items-center gap-1.5 bg-primary/10 text-primary text-sm font-semibold px-3 py-1.5 rounded-lg hover:bg-primary/20 transition-colors"
+                          >
+                            <MapPin className="h-4 w-4" /> Google Maps'da ochish
+                          </a>
+                        )}
                       </div>
                     </div>
                     

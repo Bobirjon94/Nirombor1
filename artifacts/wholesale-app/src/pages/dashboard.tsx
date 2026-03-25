@@ -1,3 +1,4 @@
+import { useState, useEffect } from "react";
 import { useAuth } from "@/lib/auth-context";
 import { useGetDashboardStats } from "@workspace/api-client-react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -176,12 +177,96 @@ function ShopDashboard() {
         <h1 className="text-3xl font-display font-bold text-primary mb-2">DistriHub'ga xush kelibsiz, {user?.name}</h1>
         <p className="text-lg text-muted-foreground">Yangi buyurtmalar berish uchun katalogimizni ko'ring va yetkazib berishlaringizni kuzating.</p>
       </div>
-      {/* Generic placeholder for non-admin roles - real apps would have specific KPIs here too */}
-      <div className="text-center py-20 text-muted-foreground">
-        <Store className="h-16 w-16 mx-auto mb-4 opacity-20" />
-        <h2 className="text-xl font-medium">Boshqaruv panelingiz tayyor</h2>
-        <p>Mahsulotlar va Buyurtmalar bo'limiga o'tish uchun yon paneldan foydalaning.</p>
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <a href="/catalog" className="block p-6 bg-card rounded-2xl border border-border hover:border-primary/50 hover:shadow-md transition-all group">
+          <ShoppingCart className="h-8 w-8 text-primary mb-3 group-hover:scale-110 transition-transform" />
+          <h3 className="font-bold text-lg">Katalogni ko'rish</h3>
+          <p className="text-sm text-muted-foreground mt-1">Ombordagi mahsulotlarni ko'ring va buyurtma bering</p>
+        </a>
+        <a href="/my-orders" className="block p-6 bg-card rounded-2xl border border-border hover:border-primary/50 hover:shadow-md transition-all group">
+          <Store className="h-8 w-8 text-blue-500 mb-3 group-hover:scale-110 transition-transform" />
+          <h3 className="font-bold text-lg">Mening buyurtmalarim</h3>
+          <p className="text-sm text-muted-foreground mt-1">Buyurtmalaringiz holati va tarixi</p>
+        </a>
+        <a href="/inventory" className="block p-6 bg-card rounded-2xl border border-border hover:border-primary/50 hover:shadow-md transition-all group">
+          <AlertCircle className="h-8 w-8 text-amber-500 mb-3 group-hover:scale-110 transition-transform" />
+          <h3 className="font-bold text-lg">Asosiy Ombor</h3>
+          <p className="text-sm text-muted-foreground mt-1">Ombordagi mahsulotlar zaxirasini ko'ring</p>
+        </a>
       </div>
+    </div>
+  );
+}
+
+function DriverDashboard() {
+  const { user } = useAuth();
+  const [stats, setStats] = useState<{ assigned: number; inTransit: number; delivered: number } | null>(null);
+  const [deliveries, setDeliveries] = useState<any[]>([]);
+
+  useEffect(() => {
+    const token = localStorage.getItem("auth_token");
+    const headers: Record<string, string> = token ? { Authorization: `Bearer ${token}` } : {};
+    
+    fetch("/api/deliveries/my-stats", { headers })
+      .then(r => r.json()).then(setStats).catch(() => {});
+    
+    fetch("/api/deliveries", { headers })
+      .then(r => r.json()).then(d => setDeliveries(d.deliveries || [])).catch(() => {});
+  }, [user?.id]);
+
+  const activeDeliveries = deliveries.filter(d => d.status === 'assigned' || d.status === 'in_transit');
+
+  return (
+    <div className="space-y-6">
+      <div className={`rounded-2xl p-8 ${stats?.assigned ? 'bg-amber-500/10 border border-amber-500/30' : 'bg-primary/5 border border-primary/20'}`}>
+        <h1 className="text-3xl font-display font-bold mb-2">Salom, {user?.name}!</h1>
+        {stats?.assigned ? (
+          <p className="text-lg text-amber-700 font-semibold">
+            🔔 Sizga {stats.assigned} ta yangi yetkazib berish tayinlangan!
+          </p>
+        ) : (
+          <p className="text-lg text-muted-foreground">Barcha yetkazib berishlar bajarilgan. Yaxshi ish!</p>
+        )}
+      </div>
+
+      {stats && (
+        <div className="grid grid-cols-3 gap-4">
+          <Card className="border-none shadow-md text-center p-6">
+            <div className="text-3xl font-bold font-display text-amber-600">{stats.assigned}</div>
+            <p className="text-sm text-muted-foreground mt-1">Tayinlangan</p>
+          </Card>
+          <Card className="border-none shadow-md text-center p-6">
+            <div className="text-3xl font-bold font-display text-blue-600">{stats.inTransit}</div>
+            <p className="text-sm text-muted-foreground mt-1">Yo'lda</p>
+          </Card>
+          <Card className="border-none shadow-md text-center p-6">
+            <div className="text-3xl font-bold font-display text-emerald-600">{stats.delivered}</div>
+            <p className="text-sm text-muted-foreground mt-1">Yetkazilgan</p>
+          </Card>
+        </div>
+      )}
+
+      {activeDeliveries.length > 0 && (
+        <div>
+          <h2 className="text-xl font-bold mb-4 flex items-center gap-2">
+            <Truck className="h-5 w-5 text-primary" /> Faol yetkazib berishlar
+          </h2>
+          <div className="space-y-3">
+            {activeDeliveries.map(d => (
+              <Card key={d.id} className="border-none shadow-sm p-4 flex items-center justify-between">
+                <div>
+                  <p className="font-bold">{d.shopName}</p>
+                  <p className="text-sm text-muted-foreground">{d.shopAddress}</p>
+                  <p className="text-xs font-mono text-muted-foreground">#{d.orderNumber}</p>
+                </div>
+                <a href="/my-routes" className="text-primary text-sm font-semibold hover:underline flex items-center gap-1">
+                  <Truck className="h-4 w-4" /> Ko'rish
+                </a>
+              </Card>
+            ))}
+          </div>
+        </div>
+      )}
     </div>
   );
 }
@@ -189,9 +274,7 @@ function ShopDashboard() {
 export default function Dashboard() {
   const { user } = useAuth();
   
-  if (user?.role === 'admin') {
-    return <AdminDashboard />;
-  }
-  
+  if (user?.role === 'admin') return <AdminDashboard />;
+  if (user?.role === 'delivery') return <DriverDashboard />;
   return <ShopDashboard />;
 }

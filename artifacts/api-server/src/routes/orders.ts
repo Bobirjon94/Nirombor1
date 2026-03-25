@@ -187,6 +187,7 @@ router.get("/orders/:id", requireAuth, async (req, res): Promise<void> => {
 router.post("/orders/:id/approve", requireRole("admin"), async (req, res): Promise<void> => {
   const raw = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
   const id = parseInt(raw, 10);
+  const { driverId } = req.body || {};
 
   const [order] = await db.update(ordersTable)
     .set({ status: "approved" })
@@ -198,24 +199,39 @@ router.post("/orders/:id/approve", requireRole("admin"), async (req, res): Promi
     return;
   }
 
-  // Deduct stock
+  // Deduct stock from warehouse
   const items = await db.select().from(orderItemsTable).where(eq(orderItemsTable.orderId, id));
   for (const item of items) {
     await db.update(inventoryTable)
-      .set({ quantity: sql`${inventoryTable.quantity} - ${item.quantity}` })
+      .set({ quantity: sql`GREATEST(0, ${inventoryTable.quantity} - ${item.quantity})` })
       .where(eq(inventoryTable.productId, item.productId));
 
     await db.insert(stockMovementsTable).values({
       productId: item.productId,
       type: "out",
       quantity: item.quantity,
-      reason: `Order approved: ${order.orderNumber}`,
+      reason: `Tasdiqlangan buyurtma: ${order.orderNumber}`,
       orderId: id,
     });
   }
 
-  // Create delivery record
-  await db.insert(deliveriesTable).values({ orderId: id });
+  // Check if delivery already exists (prevent duplicate)
+  const existing = await db.select().from(deliveriesTable).where(eq(deliveriesTable.orderId, id));
+  if (existing.length === 0) {
+    const { driverId } = req.body || {};
+    if (driverId) {
+      await db.insert(deliveriesTable).values({ orderId: id, driverId: Number(driverId), status: "assigned" });
+    } else {
+      await db.insert(deliveriesTable).values({ orderId: id });
+    }
+  } else {
+    const { driverId } = req.body || {};
+    if (driverId) {
+      await db.update(deliveriesTable)
+        .set({ driverId: Number(driverId), status: "assigned" })
+        .where(eq(deliveriesTable.orderId, id));
+    }
+  }
 
   const result = await getOrderWithItems(id);
   res.json(result);
