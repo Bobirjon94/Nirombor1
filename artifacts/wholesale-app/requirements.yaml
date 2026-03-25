@@ -1,0 +1,17 @@
+packages:
+  "recharts": "For beautiful dashboard analytics and charts"
+  "framer-motion": "For smooth layout transitions and page animations"
+  "date-fns": "For readable date formatting"
+  "clsx": "For conditional tailwind classes"
+  "tailwind-merge": "For merging tailwind classes safely"
+  "@hookform/resolvers": "For form validation with Zod"
+  "react-hook-form": "For robust form state management"
+
+images:
+  - path: "artifacts/wholesale-app/public/images/login-bg.png"
+    description: "Premium dark enterprise architectural rendering with subtle deep blue and indigo lighting, clean modern aesthetic, suitable for an enterprise login background"
+    aspect_ratio: "16:9"
+
+notes:
+  - The API client is pre-generated in @workspace/api-client-react. All hooks import from there.
+  - Using session-based auth, relying on /api/auth/me for current user state.
