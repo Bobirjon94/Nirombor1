@@ -413,22 +413,22 @@ export default function Inventory() {
               <table className="w-full text-sm text-left">
                 <thead className="bg-muted/50 text-muted-foreground font-medium border-b border-border">
                   <tr>
-                    <th className="px-6 py-4">Mahsulot nomi</th>
-                    <th className="px-6 py-4">SKU</th>
-                    <th className="px-6 py-4 text-right">Zaxirada</th>
-                    <th className="px-6 py-4 text-right">Minimal daraja</th>
-                    <th className="px-6 py-4 text-center">Holat</th>
-                    <th className="px-6 py-4 text-right">Amallar</th>
+                    <th className="px-6 py-3">Mahsulot nomi</th>
+                    <th className="px-6 py-3">SKU</th>
+                    <th className="px-6 py-3 text-right">Zaxirada</th>
+                    {isAdmin && <th className="px-6 py-3 text-right">Minimal daraja</th>}
+                    <th className="px-6 py-3 text-center">Holat</th>
+                    {isAdmin && <th className="px-6 py-3 text-right">Amallar</th>}
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border bg-card">
                   {inventoryLoading ? (
                     <tr>
-                      <td colSpan={6} className="px-6 py-8 text-center text-muted-foreground">Zaxira yuklanmoqda...</td>
+                      <td colSpan={isAdmin ? 6 : 4} className="px-6 py-8 text-center text-muted-foreground">Zaxira yuklanmoqda...</td>
                     </tr>
                   ) : inventory.length === 0 ? (
                     <tr>
-                      <td colSpan={6} className="px-6 py-12 text-center text-muted-foreground">
+                      <td colSpan={isAdmin ? 6 : 4} className="px-6 py-12 text-center text-muted-foreground">
                         <Package className="h-10 w-10 mx-auto mb-3 opacity-20" />
                         <p>Zaxira mahsulotlari topilmadi.</p>
                       </td>
@@ -436,26 +436,28 @@ export default function Inventory() {
                   ) : (
                     inventory.map((item: any) => (
                       <tr key={item.id} className={`hover:bg-muted/30 transition-colors ${item.isLowStock ? "bg-red-50/50 dark:bg-red-900/10" : ""}`}>
-                        <td className="px-6 py-4 font-medium">{item.productName}</td>
-                        <td className="px-6 py-4 font-mono text-muted-foreground">{item.sku}</td>
-                        <td className={`px-6 py-4 text-right font-bold ${item.isLowStock ? "text-red-600" : "text-emerald-600"}`}>
+                        <td className="px-6 py-3 font-medium">{item.productName}</td>
+                        <td className="px-6 py-3 font-mono text-xs text-muted-foreground">{item.sku}</td>
+                        <td className={`px-6 py-3 text-right font-bold ${item.isLowStock ? "text-red-600" : "text-emerald-600"}`}>
                           {item.quantity}
                         </td>
-                        <td className="px-6 py-4 text-right text-muted-foreground">{item.minStockLevel}</td>
-                        <td className="px-6 py-4 text-center">
+                        {isAdmin && (
+                          <td className="px-6 py-3 text-right text-muted-foreground">{item.minStockLevel}</td>
+                        )}
+                        <td className="px-6 py-3 text-center">
                           {item.isLowStock ? (
                             <Badge variant="destructive" className="bg-red-100 text-red-700 hover:bg-red-100 border-red-200">Kam Zaxira</Badge>
                           ) : (
-                            <Badge variant="outline" className="bg-emerald-100 text-emerald-700 hover:bg-emerald-100 border-emerald-200">Zaxirada</Badge>
+                            <Badge variant="outline" className="bg-emerald-100 text-emerald-700 hover:bg-emerald-100 border-emerald-200">Mavjud</Badge>
                           )}
                         </td>
-                        <td className="px-6 py-4 text-right">
-                          {isAdmin && (
+                        {isAdmin && (
+                          <td className="px-6 py-3 text-right">
                             <Button size="sm" variant="outline" onClick={() => openAdjustDialog(item)}>
                               Sozlash
                             </Button>
-                          )}
-                        </td>
+                          </td>
+                        )}
                       </tr>
                     ))
                   )}
@@ -466,8 +468,8 @@ export default function Inventory() {
         </TabsContent>
       </Tabs>
 
-      {/* ─── MOVEMENT HISTORY ─── */}
-      {activeTab !== "scan" && (
+      {/* ─── MOVEMENT HISTORY (admin only) ─── */}
+      {activeTab !== "scan" && isAdmin && (
         <div className="mt-8">
           <h2 className="text-xl font-bold font-display text-foreground mb-4 flex items-center gap-2">
             <History className="h-5 w-5" /> Harakat tarixi
