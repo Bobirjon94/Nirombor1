@@ -1,64 +1,99 @@
-import { useState } from "react";
-import { useListUsers, useCreateUser, useUpdateUser, useDeleteUser } from "@workspace/api-client-react";
+import { useState, useMemo } from "react";
+import {
+  useListUsers, useCreateUser, useUpdateUser, useDeleteUser, useListShops
+} from "@workspace/api-client-react";
 import { getListUsersQueryKey } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogTrigger } from "@/components/ui/dialog";
+import {
+  Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogTrigger
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
-import { Users as UsersIcon, Plus, Edit, Trash2 } from "lucide-react";
+import { Users as UsersIcon, Plus, Edit, Trash2, Store, AlertCircle } from "lucide-react";
 import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
+const ROLE_LABELS: Record<string, string> = {
+  admin: "Admin",
+  agent: "Agent",
+  shop: "Do'kon",
+  delivery: "Haydovchi",
+};
+
+const ROLE_COLORS: Record<string, string> = {
+  admin: "bg-violet-100 text-violet-700 border-violet-200",
+  agent: "bg-blue-100 text-blue-700 border-blue-200",
+  shop: "bg-amber-100 text-amber-700 border-amber-200",
+  delivery: "bg-emerald-100 text-emerald-700 border-emerald-200",
+};
+
 export default function Users() {
-  const [roleFilter, setRoleFilter] = useState<any>(undefined);
-  const { data: usersData, isLoading } = useListUsers({ role: roleFilter });
-  const users = usersData?.users || [];
+  const [roleFilter, setRoleFilter] = useState<string | undefined>(undefined);
+  const { data: usersData, isLoading } = useListUsers({ role: roleFilter as any });
+  const users = (usersData as any)?.users || [];
+
+  const { data: shopsData } = useListShops({});
+  const shops = (shopsData as any)?.shops || (Array.isArray(shopsData) ? shopsData : []);
 
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [isEditOpen, setIsEditOpen] = useState(false);
   const [selectedUser, setSelectedUser] = useState<any>(null);
-  
-  const [formData, setFormData] = useState({ username: "", password: "", name: "", email: "", role: "shop", phone: "", isActive: true });
+
+  const emptyForm = { username: "", password: "", name: "", email: "", role: "shop", phone: "", isActive: true, shopId: "" };
+  const [formData, setFormData] = useState({ ...emptyForm });
 
   const queryClient = useQueryClient();
   const { toast } = useToast();
 
+  // Build a set of shopIds already taken by shop-role users
+  const { data: allUsersData } = useListUsers({ role: "shop" as any });
+  const allShopUsers = (allUsersData as any)?.users || [];
+  const takenShopIds = useMemo(() => {
+    const taken = new Set<number>();
+    allShopUsers.forEach((u: any) => { if (u.shopId) taken.add(u.shopId); });
+    return taken;
+  }, [allShopUsers]);
+
   const createMutation = useCreateUser({
     mutation: {
       onSuccess: () => {
-        toast({ title: "User created" });
+        toast({ title: "Foydalanuvchi muvaffaqiyatli yaratildi!" });
         queryClient.invalidateQueries({ queryKey: getListUsersQueryKey() });
         setIsCreateOpen(false);
-        resetForm();
-      }
-    }
+        setFormData({ ...emptyForm });
+      },
+      onError: (err: any) => {
+        toast({ title: "Xato", description: err?.response?.data?.message || err.message, variant: "destructive" });
+      },
+    },
   });
 
   const updateMutation = useUpdateUser({
     mutation: {
       onSuccess: () => {
-        toast({ title: "User updated" });
+        toast({ title: "Foydalanuvchi yangilandi!" });
         queryClient.invalidateQueries({ queryKey: getListUsersQueryKey() });
         setIsEditOpen(false);
-      }
-    }
+      },
+      onError: (err: any) => {
+        toast({ title: "Xato", description: err?.response?.data?.message || err.message, variant: "destructive" });
+      },
+    },
   });
 
   const deleteMutation = useDeleteUser({
     mutation: {
       onSuccess: () => {
-        toast({ title: "User deleted" });
+        toast({ title: "Foydalanuvchi o'chirildi" });
         queryClient.invalidateQueries({ queryKey: getListUsersQueryKey() });
-      }
-    }
+      },
+    },
   });
-
-  const resetForm = () => setFormData({ username: "", password: "", name: "", email: "", role: "shop", phone: "", isActive: true });
 
   const handleCreate = () => {
     createMutation.mutate({
@@ -69,7 +104,8 @@ export default function Users() {
         email: formData.email,
         role: formData.role as any,
         phone: formData.phone || undefined,
-      }
+        shopId: (formData.role === "shop" && formData.shopId) ? parseInt(formData.shopId) as any : undefined,
+      } as any,
     });
   };
 
@@ -81,37 +117,51 @@ export default function Users() {
         name: formData.name,
         email: formData.email,
         phone: formData.phone || undefined,
-        isActive: formData.isActive
-      }
+        isActive: formData.isActive,
+        shopId: (selectedUser.role === "shop" && formData.shopId) ? parseInt(formData.shopId) as any : (formData.shopId === "" ? null : undefined),
+      } as any,
     });
   };
 
   const openEdit = (user: any) => {
     setSelectedUser(user);
     setFormData({
-      ...formData,
+      ...emptyForm,
       name: user.name,
-      email: user.email,
+      email: user.email || "",
       phone: user.phone || "",
       isActive: user.isActive,
-      role: user.role
+      role: user.role,
+      shopId: user.shopId ? String(user.shopId) : "",
+      username: user.username,
+      password: "",
     });
     setIsEditOpen(true);
   };
+
+  // For edit: exclude this user's own shopId from "taken"
+  const takenShopIdsForEdit = useMemo(() => {
+    if (!selectedUser) return takenShopIds;
+    const s = new Set(takenShopIds);
+    if (selectedUser.shopId) s.delete(selectedUser.shopId);
+    return s;
+  }, [takenShopIds, selectedUser]);
 
   return (
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
           <h1 className="text-3xl font-bold font-display">Foydalanuvchilar</h1>
-          <p className="text-muted-foreground">Tizimga kirish va rollarni boshqaring.</p>
+          <p className="text-muted-foreground">Tizim foydalanuvchilari va do'kon loginlarini boshqaring.</p>
         </div>
-        
-        <Dialog open={isCreateOpen} onOpenChange={(o) => { setIsCreateOpen(o); if(!o) resetForm(); }}>
+
+        <Dialog open={isCreateOpen} onOpenChange={(o) => { setIsCreateOpen(o); if (!o) setFormData({ ...emptyForm }); }}>
           <DialogTrigger asChild>
-            <Button className="rounded-xl shadow-md"><Plus className="h-4 w-4 mr-2" /> Foydalanuvchi qo'shish</Button>
+            <Button className="rounded-xl shadow-md">
+              <Plus className="h-4 w-4 mr-2" /> Foydalanuvchi qo'shish
+            </Button>
           </DialogTrigger>
-          <DialogContent>
+          <DialogContent className="sm:max-w-[500px]">
             <DialogHeader>
               <DialogTitle>Yangi foydalanuvchi yaratish</DialogTitle>
             </DialogHeader>
@@ -119,45 +169,98 @@ export default function Users() {
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-2">
                   <Label>Foydalanuvchi nomi *</Label>
-                  <Input value={formData.username} onChange={e => setFormData({...formData, username: e.target.value})} />
+                  <Input
+                    value={formData.username}
+                    onChange={(e) => setFormData({ ...formData, username: e.target.value })}
+                    placeholder="login"
+                    autoComplete="off"
+                  />
                 </div>
                 <div className="space-y-2">
                   <Label>Parol *</Label>
-                  <Input type="password" value={formData.password} onChange={e => setFormData({...formData, password: e.target.value})} />
+                  <Input
+                    type="password"
+                    value={formData.password}
+                    onChange={(e) => setFormData({ ...formData, password: e.target.value })}
+                    autoComplete="new-password"
+                  />
                 </div>
               </div>
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-2">
                   <Label>To'liq ism *</Label>
-                  <Input value={formData.name} onChange={e => setFormData({...formData, name: e.target.value})} />
+                  <Input value={formData.name} onChange={(e) => setFormData({ ...formData, name: e.target.value })} />
                 </div>
                 <div className="space-y-2">
-                  <Label>Email *</Label>
-                  <Input type="email" value={formData.email} onChange={e => setFormData({...formData, email: e.target.value})} />
+                  <Label>Email</Label>
+                  <Input type="email" value={formData.email} onChange={(e) => setFormData({ ...formData, email: e.target.value })} />
                 </div>
               </div>
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-2">
                   <Label>Rol *</Label>
-                  <Select value={formData.role} onValueChange={v => setFormData({...formData, role: v})}>
+                  <Select value={formData.role} onValueChange={(v) => setFormData({ ...formData, role: v, shopId: "" })}>
                     <SelectTrigger><SelectValue /></SelectTrigger>
                     <SelectContent>
                       <SelectItem value="admin">Admin</SelectItem>
                       <SelectItem value="agent">Savdo agenti</SelectItem>
                       <SelectItem value="shop">Do'kon foydalanuvchisi</SelectItem>
-                      <SelectItem value="delivery">Yetkazib beruvchi haydovchi</SelectItem>
+                      <SelectItem value="delivery">Haydovchi</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>
                 <div className="space-y-2">
                   <Label>Telefon</Label>
-                  <Input value={formData.phone} onChange={e => setFormData({...formData, phone: e.target.value})} />
+                  <Input value={formData.phone} onChange={(e) => setFormData({ ...formData, phone: e.target.value })} />
                 </div>
               </div>
+
+              {/* Shop assignment — only for shop role */}
+              {formData.role === "shop" && (
+                <div className="space-y-2 rounded-xl border border-amber-200 bg-amber-50 dark:bg-amber-900/20 p-3">
+                  <Label className="flex items-center gap-2 text-amber-800 dark:text-amber-300 font-semibold">
+                    <Store className="h-4 w-4" /> Do'kon biriktirish
+                  </Label>
+                  <Select value={formData.shopId} onValueChange={(v) => setFormData({ ...formData, shopId: v })}>
+                    <SelectTrigger className="bg-white dark:bg-background">
+                      <SelectValue placeholder="Do'konni tanlang..." />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {shops.map((shop: any) => {
+                        const isTaken = takenShopIds.has(shop.id);
+                        return (
+                          <SelectItem
+                            key={shop.id}
+                            value={String(shop.id)}
+                            disabled={isTaken}
+                          >
+                            <span className={isTaken ? "text-muted-foreground line-through" : ""}>
+                              {shop.name}
+                            </span>
+                            {isTaken && (
+                              <span className="ml-2 text-xs text-red-500">(band)</span>
+                            )}
+                          </SelectItem>
+                        );
+                      })}
+                    </SelectContent>
+                  </Select>
+                  <p className="text-xs text-amber-700 dark:text-amber-400 flex items-center gap-1">
+                    <AlertCircle className="h-3 w-3" />
+                    Har bir do'kon uchun faqat 1 ta login ruxsat etiladi.
+                  </p>
+                </div>
+              )}
             </div>
             <DialogFooter>
               <Button variant="outline" onClick={() => setIsCreateOpen(false)}>Bekor qilish</Button>
-              <Button onClick={handleCreate} disabled={!formData.username || !formData.password || !formData.name || !formData.email || createMutation.isPending}>
+              <Button
+                onClick={handleCreate}
+                disabled={
+                  !formData.username || !formData.password || !formData.name ||
+                  createMutation.isPending
+                }
+              >
                 {createMutation.isPending ? "Yaratilmoqda..." : "Foydalanuvchi yaratish"}
               </Button>
             </DialogFooter>
@@ -165,9 +268,13 @@ export default function Users() {
         </Dialog>
       </div>
 
-      <Tabs value={roleFilter || "all"} onValueChange={(v) => setRoleFilter(v === "all" ? undefined : v)} className="w-full">
+      <Tabs
+        value={roleFilter || "all"}
+        onValueChange={(v) => setRoleFilter(v === "all" ? undefined : v)}
+        className="w-full"
+      >
         <TabsList>
-          <TabsTrigger value="all">Barcha foydalanuvchilar</TabsTrigger>
+          <TabsTrigger value="all">Barcha</TabsTrigger>
           <TabsTrigger value="admin">Adminlar</TabsTrigger>
           <TabsTrigger value="agent">Agentlar</TabsTrigger>
           <TabsTrigger value="shop">Do'konlar</TabsTrigger>
@@ -183,6 +290,7 @@ export default function Users() {
                 <th className="px-6 py-4">Foydalanuvchi</th>
                 <th className="px-6 py-4">Kontakt</th>
                 <th className="px-6 py-4">Rol</th>
+                <th className="px-6 py-4">Do'kon</th>
                 <th className="px-6 py-4">Holat</th>
                 <th className="px-6 py-4 text-right">Amallar</th>
               </tr>
@@ -190,32 +298,52 @@ export default function Users() {
             <tbody className="divide-y divide-border bg-card">
               {isLoading ? (
                 <tr>
-                  <td colSpan={5} className="px-6 py-8 text-center text-muted-foreground">Foydalanuvchilar yuklanmoqda...</td>
+                  <td colSpan={6} className="px-6 py-8 text-center text-muted-foreground">
+                    Foydalanuvchilar yuklanmoqda...
+                  </td>
                 </tr>
               ) : users.length === 0 ? (
                 <tr>
-                  <td colSpan={5} className="px-6 py-12 text-center text-muted-foreground">
+                  <td colSpan={6} className="px-6 py-12 text-center text-muted-foreground">
                     <UsersIcon className="h-10 w-10 mx-auto mb-3 opacity-20" />
                     <p>Foydalanuvchilar topilmadi.</p>
                   </td>
                 </tr>
               ) : (
-                users.map((u) => (
+                users.map((u: any) => (
                   <tr key={u.id} className="hover:bg-muted/30 transition-colors">
                     <td className="px-6 py-4">
                       <div className="font-bold text-foreground">{u.name}</div>
                       <div className="text-xs text-muted-foreground font-mono">@{u.username}</div>
                     </td>
                     <td className="px-6 py-4">
-                      <div className="text-sm">{u.email}</div>
-                      <div className="text-xs text-muted-foreground">{u.phone || '-'}</div>
+                      <div className="text-sm">{u.email || "—"}</div>
+                      <div className="text-xs text-muted-foreground">{u.phone || "—"}</div>
                     </td>
                     <td className="px-6 py-4">
-                      <Badge variant="outline" className="capitalize">{u.role === 'admin' ? 'Admin' : u.role === 'agent' ? 'Agent' : u.role === 'shop' ? 'Do\'kon' : 'Haydovchi'}</Badge>
+                      <Badge variant="outline" className={ROLE_COLORS[u.role] || ""}>
+                        {ROLE_LABELS[u.role] || u.role}
+                      </Badge>
+                    </td>
+                    <td className="px-6 py-4">
+                      {u.role === "shop" ? (
+                        u.shopName ? (
+                          <div className="flex items-center gap-1.5">
+                            <Store className="h-3.5 w-3.5 text-amber-600 shrink-0" />
+                            <span className="font-medium text-amber-800 dark:text-amber-300">{u.shopName}</span>
+                          </div>
+                        ) : (
+                          <span className="text-xs text-red-500 flex items-center gap-1">
+                            <AlertCircle className="h-3 w-3" /> Biriktirilmagan
+                          </span>
+                        )
+                      ) : (
+                        <span className="text-muted-foreground text-xs">—</span>
+                      )}
                     </td>
                     <td className="px-6 py-4">
                       {u.isActive ? (
-                        <Badge className="bg-emerald-100 text-emerald-700 hover:bg-emerald-200 border-none shadow-sm">Faol</Badge>
+                        <Badge className="bg-emerald-100 text-emerald-700 hover:bg-emerald-200 border-none">Faol</Badge>
                       ) : (
                         <Badge variant="secondary" className="text-muted-foreground">Nofaol</Badge>
                       )}
@@ -225,11 +353,16 @@ export default function Users() {
                         <Button size="icon" variant="ghost" className="h-8 w-8 text-primary" onClick={() => openEdit(u)}>
                           <Edit className="h-4 w-4" />
                         </Button>
-                        <Button size="icon" variant="ghost" className="h-8 w-8 text-destructive" onClick={() => {
-                          if (confirm('Ushbu foydalanuvchini o\'chirishga ishonchingiz komilmi?')) {
-                            deleteMutation.mutate({ id: u.id });
-                          }
-                        }}>
+                        <Button
+                          size="icon"
+                          variant="ghost"
+                          className="h-8 w-8 text-destructive"
+                          onClick={() => {
+                            if (confirm("Ushbu foydalanuvchini o'chirishga ishonchingiz komilmi?")) {
+                              deleteMutation.mutate({ id: u.id });
+                            }
+                          }}
+                        >
                           <Trash2 className="h-4 w-4" />
                         </Button>
                       </div>
@@ -244,29 +377,70 @@ export default function Users() {
 
       {/* Edit Dialog */}
       <Dialog open={isEditOpen} onOpenChange={setIsEditOpen}>
-        <DialogContent>
+        <DialogContent className="sm:max-w-[480px]">
           <DialogHeader>
             <DialogTitle>Foydalanuvchini tahrirlash</DialogTitle>
           </DialogHeader>
           <div className="grid gap-4 py-4">
-            <div className="space-y-2">
-              <Label>To'liq ism *</Label>
-              <Input value={formData.name} onChange={e => setFormData({...formData, name: e.target.value})} />
-            </div>
-            <div className="space-y-2">
-              <Label>Email *</Label>
-              <Input type="email" value={formData.email} onChange={e => setFormData({...formData, email: e.target.value})} />
+            <div className="grid grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <Label>To'liq ism *</Label>
+                <Input value={formData.name} onChange={(e) => setFormData({ ...formData, name: e.target.value })} />
+              </div>
+              <div className="space-y-2">
+                <Label>Email</Label>
+                <Input type="email" value={formData.email} onChange={(e) => setFormData({ ...formData, email: e.target.value })} />
+              </div>
             </div>
             <div className="space-y-2">
               <Label>Telefon</Label>
-              <Input value={formData.phone} onChange={e => setFormData({...formData, phone: e.target.value})} />
+              <Input value={formData.phone} onChange={(e) => setFormData({ ...formData, phone: e.target.value })} />
             </div>
-            <div className="flex items-center justify-between mt-2 p-3 border border-border rounded-xl bg-muted/30">
+
+            {/* Shop assignment for shop-role users */}
+            {selectedUser?.role === "shop" && (
+              <div className="space-y-2 rounded-xl border border-amber-200 bg-amber-50 dark:bg-amber-900/20 p-3">
+                <Label className="flex items-center gap-2 text-amber-800 dark:text-amber-300 font-semibold">
+                  <Store className="h-4 w-4" /> Do'kon
+                </Label>
+                <Select
+                  value={formData.shopId || "none"}
+                  onValueChange={(v) => setFormData({ ...formData, shopId: v === "none" ? "" : v })}
+                >
+                  <SelectTrigger className="bg-white dark:bg-background">
+                    <SelectValue placeholder="Do'konni tanlang..." />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="none">— Biriktirilmagan —</SelectItem>
+                    {shops.map((shop: any) => {
+                      const isTaken = takenShopIdsForEdit.has(shop.id);
+                      return (
+                        <SelectItem key={shop.id} value={String(shop.id)} disabled={isTaken}>
+                          <span className={isTaken ? "text-muted-foreground line-through" : ""}>
+                            {shop.name}
+                          </span>
+                          {isTaken && <span className="ml-2 text-xs text-red-500">(band)</span>}
+                        </SelectItem>
+                      );
+                    })}
+                  </SelectContent>
+                </Select>
+                <p className="text-xs text-amber-700 dark:text-amber-400 flex items-center gap-1">
+                  <AlertCircle className="h-3 w-3" />
+                  Har bir do'kon uchun faqat 1 ta login ruxsat etiladi.
+                </p>
+              </div>
+            )}
+
+            <div className="flex items-center justify-between mt-1 p-3 border border-border rounded-xl bg-muted/30">
               <div className="space-y-0.5">
                 <Label>Faol holati</Label>
                 <p className="text-xs text-muted-foreground">Foydalanuvchiga tizimga kirishga ruxsat berish</p>
               </div>
-              <Switch checked={formData.isActive} onCheckedChange={c => setFormData({...formData, isActive: c})} />
+              <Switch
+                checked={formData.isActive}
+                onCheckedChange={(c) => setFormData({ ...formData, isActive: c })}
+              />
             </div>
           </div>
           <DialogFooter>

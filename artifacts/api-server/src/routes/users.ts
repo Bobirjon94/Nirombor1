@@ -1,9 +1,23 @@
 import { Router, type IRouter } from "express";
-import { eq, and, count, sql } from "drizzle-orm";
-import { db, usersTable } from "@workspace/db";
+import { eq, and, count, ne } from "drizzle-orm";
+import { db, usersTable, shopsTable } from "@workspace/db";
 import { requireAuth, requireRole } from "../middlewares/auth";
 
 const router: IRouter = Router();
+
+// Helper: select fields with shopName join
+const userSelect = {
+  id: usersTable.id,
+  username: usersTable.username,
+  name: usersTable.name,
+  email: usersTable.email,
+  role: usersTable.role,
+  phone: usersTable.phone,
+  isActive: usersTable.isActive,
+  shopId: usersTable.shopId,
+  shopName: shopsTable.name,
+  createdAt: usersTable.createdAt,
+};
 
 router.get("/users", requireAuth, async (req, res): Promise<void> => {
   const { role, page = "1", limit = "50" } = req.query as Record<string, string>;
@@ -11,93 +25,77 @@ router.get("/users", requireAuth, async (req, res): Promise<void> => {
   const limitNum = parseInt(limit, 10);
   const offset = (pageNum - 1) * limitNum;
 
-  let query = db.select({
-    id: usersTable.id,
-    username: usersTable.username,
-    name: usersTable.name,
-    email: usersTable.email,
-    role: usersTable.role,
-    phone: usersTable.phone,
-    isActive: usersTable.isActive,
-    shopId: usersTable.shopId,
-    createdAt: usersTable.createdAt,
-  }).from(usersTable);
+  const baseQuery = db
+    .select(userSelect)
+    .from(usersTable)
+    .leftJoin(shopsTable, eq(usersTable.shopId, shopsTable.id));
+
+  let users;
+  let total;
 
   if (role) {
-    const users = await db.select({
-      id: usersTable.id,
-      username: usersTable.username,
-      name: usersTable.name,
-      email: usersTable.email,
-      role: usersTable.role,
-      phone: usersTable.phone,
-      isActive: usersTable.isActive,
-      shopId: usersTable.shopId,
-      createdAt: usersTable.createdAt,
-    }).from(usersTable)
+    users = await db
+      .select(userSelect)
+      .from(usersTable)
+      .leftJoin(shopsTable, eq(usersTable.shopId, shopsTable.id))
       .where(eq(usersTable.role, role as "admin" | "shop" | "agent" | "delivery"))
       .limit(limitNum).offset(offset);
 
-    const [total] = await db.select({ count: count() }).from(usersTable)
+    const [t] = await db.select({ count: count() }).from(usersTable)
       .where(eq(usersTable.role, role as "admin" | "shop" | "agent" | "delivery"));
-
-    res.json({ users, total: Number(total.count), page: pageNum, limit: limitNum });
-    return;
+    total = Number(t.count);
+  } else {
+    users = await baseQuery.limit(limitNum).offset(offset);
+    const [t] = await db.select({ count: count() }).from(usersTable);
+    total = Number(t.count);
   }
 
-  const users = await query.limit(limitNum).offset(offset);
-  const [total] = await db.select({ count: count() }).from(usersTable);
-
-  res.json({ users, total: Number(total.count), page: pageNum, limit: limitNum });
+  res.json({ users, total, page: pageNum, limit: limitNum });
 });
 
 router.post("/users", requireRole("admin"), async (req, res): Promise<void> => {
   const { username, password, name, email, role, phone, shopId } = req.body;
 
   if (!username || !password || !name || !email || !role) {
-    res.status(400).json({ message: "Missing required fields" });
+    res.status(400).json({ message: "Majburiy maydonlar to'ldirilmagan" });
     return;
   }
 
-  const [user] = await db.insert(usersTable).values({
-    username, password, name, email, role, phone, shopId: shopId ?? null,
-  }).returning({
-    id: usersTable.id,
-    username: usersTable.username,
-    name: usersTable.name,
-    email: usersTable.email,
-    role: usersTable.role,
-    phone: usersTable.phone,
-    isActive: usersTable.isActive,
-    shopId: usersTable.shopId,
-    createdAt: usersTable.createdAt,
-  });
+  // Enforce 1 user per shop
+  if (role === "shop" && shopId) {
+    const [existing] = await db.select({ id: usersTable.id })
+      .from(usersTable)
+      .where(and(eq(usersTable.shopId, parseInt(shopId)), eq(usersTable.role, "shop")));
+    if (existing) {
+      res.status(409).json({ message: "Bu do'konga allaqachon foydalanuvchi biriktirilgan. Har bir do'kon uchun faqat 1 ta login ruxsat etiladi." });
+      return;
+    }
+  }
 
-  res.status(201).json({ ...user, shopId: user.shopId ?? null });
+  const [user] = await db.insert(usersTable).values({
+    username, password, name, email, role, phone,
+    shopId: shopId ? parseInt(shopId) : null,
+  }).returning(userSelect);
+
+  res.status(201).json({ ...user, shopName: null });
 });
 
 router.get("/users/:id", requireAuth, async (req, res): Promise<void> => {
   const raw = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
   const id = parseInt(raw, 10);
 
-  const [user] = await db.select({
-    id: usersTable.id,
-    username: usersTable.username,
-    name: usersTable.name,
-    email: usersTable.email,
-    role: usersTable.role,
-    phone: usersTable.phone,
-    isActive: usersTable.isActive,
-    shopId: usersTable.shopId,
-    createdAt: usersTable.createdAt,
-  }).from(usersTable).where(eq(usersTable.id, id));
+  const [user] = await db
+    .select(userSelect)
+    .from(usersTable)
+    .leftJoin(shopsTable, eq(usersTable.shopId, shopsTable.id))
+    .where(eq(usersTable.id, id));
 
   if (!user) {
-    res.status(404).json({ message: "User not found" });
+    res.status(404).json({ message: "Foydalanuvchi topilmadi" });
     return;
   }
 
-  res.json({ ...user, shopId: user.shopId ?? null });
+  res.json(user);
 });
 
 router.put("/users/:id", requireRole("admin"), async (req, res): Promise<void> => {
@@ -106,27 +104,38 @@ router.put("/users/:id", requireRole("admin"), async (req, res): Promise<void> =
 
   const { name, email, phone, isActive, shopId } = req.body;
 
+  // Enforce 1 user per shop (excluding this user)
+  if (shopId) {
+    const [existing] = await db.select({ id: usersTable.id })
+      .from(usersTable)
+      .where(and(
+        eq(usersTable.shopId, parseInt(shopId)),
+        eq(usersTable.role, "shop"),
+        ne(usersTable.id, id),
+      ));
+    if (existing) {
+      res.status(409).json({ message: "Bu do'konga allaqachon foydalanuvchi biriktirilgan. Har bir do'kon uchun faqat 1 ta login ruxsat etiladi." });
+      return;
+    }
+  }
+
   const [user] = await db.update(usersTable)
-    .set({ name, email, phone, isActive, shopId: shopId ?? null })
+    .set({ name, email, phone, isActive, shopId: shopId ? parseInt(shopId) : null })
     .where(eq(usersTable.id, id))
-    .returning({
-      id: usersTable.id,
-      username: usersTable.username,
-      name: usersTable.name,
-      email: usersTable.email,
-      role: usersTable.role,
-      phone: usersTable.phone,
-      isActive: usersTable.isActive,
-      shopId: usersTable.shopId,
-      createdAt: usersTable.createdAt,
-    });
+    .returning(userSelect);
 
   if (!user) {
-    res.status(404).json({ message: "User not found" });
+    res.status(404).json({ message: "Foydalanuvchi topilmadi" });
     return;
   }
 
-  res.json({ ...user, shopId: user.shopId ?? null });
+  const [withShop] = await db
+    .select(userSelect)
+    .from(usersTable)
+    .leftJoin(shopsTable, eq(usersTable.shopId, shopsTable.id))
+    .where(eq(usersTable.id, id));
+
+  res.json(withShop);
 });
 
 router.delete("/users/:id", requireRole("admin"), async (req, res): Promise<void> => {
@@ -134,7 +143,7 @@ router.delete("/users/:id", requireRole("admin"), async (req, res): Promise<void
   const id = parseInt(raw, 10);
 
   await db.delete(usersTable).where(eq(usersTable.id, id));
-  res.json({ success: true, message: "User deleted" });
+  res.json({ success: true, message: "Foydalanuvchi o'chirildi" });
 });
 
 export default router;
