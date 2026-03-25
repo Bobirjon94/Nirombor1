@@ -20,7 +20,7 @@ export default function AdminOrders() {
   const approveMutation = useApproveOrder({
     mutation: {
       onSuccess: () => {
-        toast({ title: "Order approved" });
+        toast({ title: "Buyurtma tasdiqlandi" });
         queryClient.invalidateQueries({ queryKey: getListOrdersQueryKey() });
       }
     }
@@ -29,7 +29,7 @@ export default function AdminOrders() {
   const rejectMutation = useRejectOrder({
     mutation: {
       onSuccess: () => {
-        toast({ title: "Order rejected" });
+        toast({ title: "Buyurtma rad etildi" });
         queryClient.invalidateQueries({ queryKey: getListOrdersQueryKey() });
       }
     }
@@ -52,17 +52,20 @@ export default function AdminOrders() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-3xl font-bold font-display">Orders</h1>
-        <p className="text-muted-foreground">Review and manage wholesale orders.</p>
+        <h1 className="text-3xl font-bold font-display">Buyurtmalar</h1>
+        <p className="text-muted-foreground">Ulgurji buyurtmalarni ko'rib chiqing va boshqaring.</p>
       </div>
 
       <div className="flex gap-2 pb-2 overflow-x-auto hide-scrollbar">
-        {['all', 'pending', 'approved', 'processing', 'shipped', 'delivered'].map((status) => (
+        {['barchasi', 'kutilmoqda', 'tasdiqlangan', 'tayyorlanmoqda', 'yo\'lda', 'yetkazilgan'].map((status) => (
           <Button 
             key={status}
-            variant={statusFilter === (status === 'all' ? undefined : status) ? 'default' : 'outline'}
+            variant={statusFilter === (status === 'barchasi' ? undefined : status === 'kutilmoqda' ? 'pending' : status === 'tasdiqlangan' ? 'approved' : status === 'tayyorlanmoqda' ? 'processing' : status === 'yo\'lda' ? 'shipped' : 'delivered') ? 'default' : 'outline'}
             className="capitalize rounded-full px-5"
-            onClick={() => setStatusFilter(status === 'all' ? undefined : status)}
+            onClick={() => {
+              const val = status === 'barchasi' ? undefined : status === 'kutilmoqda' ? 'pending' : status === 'tasdiqlangan' ? 'approved' : status === 'tayyorlanmoqda' ? 'processing' : status === 'yo\'lda' ? 'shipped' : 'delivered';
+              setStatusFilter(val);
+            }}
           >
             {status}
           </Button>
@@ -74,24 +77,24 @@ export default function AdminOrders() {
           <table className="w-full text-sm text-left">
             <thead className="bg-muted/50 text-muted-foreground font-medium border-b border-border">
               <tr>
-                <th className="px-6 py-4">Order ID</th>
-                <th className="px-6 py-4">Shop</th>
-                <th className="px-6 py-4">Date</th>
-                <th className="px-6 py-4">Total</th>
-                <th className="px-6 py-4">Status</th>
-                <th className="px-6 py-4 text-right">Actions</th>
+                <th className="px-6 py-4">Buyurtma ID</th>
+                <th className="px-6 py-4">Do'kon</th>
+                <th className="px-6 py-4">Sana</th>
+                <th className="px-6 py-4">Jami</th>
+                <th className="px-6 py-4">Holat</th>
+                <th className="px-6 py-4 text-right">Amallar</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border bg-card">
               {isLoading ? (
                 <tr>
-                  <td colSpan={6} className="px-6 py-8 text-center text-muted-foreground">Loading orders...</td>
+                  <td colSpan={6} className="px-6 py-8 text-center text-muted-foreground">Buyurtmalar yuklanmoqda...</td>
                 </tr>
               ) : orders.length === 0 ? (
                 <tr>
                   <td colSpan={6} className="px-6 py-12 text-center text-muted-foreground">
                     <ShoppingCart className="h-10 w-10 mx-auto mb-3 opacity-20" />
-                    <p>No orders found for this status.</p>
+                    <p>Ushbu holat bo'yicha buyurtmalar topilmadi.</p>
                   </td>
                 </tr>
               ) : (
@@ -110,7 +113,7 @@ export default function AdminOrders() {
                     </td>
                     <td className="px-6 py-4">
                       <Badge variant="outline" className={`uppercase text-[10px] px-2 py-0.5 ${getStatusColor(order.status)}`}>
-                        {order.status}
+                        {order.status === 'pending' ? 'Kutilmoqda' : order.status === 'approved' ? 'Tasdiqlangan' : order.status === 'delivered' ? 'Yetkazilgan' : order.status === 'shipped' ? 'Yo\'lda' : order.status === 'processing' ? 'Tayyorlanmoqda' : order.status === 'rejected' ? 'Rad etilgan' : order.status === 'cancelled' ? 'Bekor qilingan' : order.status}
                       </Badge>
                     </td>
                     <td className="px-6 py-4 text-right">
@@ -122,22 +125,22 @@ export default function AdminOrders() {
                             onClick={() => approveMutation.mutate({ id: order.id })}
                             disabled={approveMutation.isPending}
                           >
-                            <Check className="h-4 w-4 mr-1" /> Approve
+                            <Check className="h-4 w-4 mr-1" /> Tasdiqlash
                           </Button>
                           <Button 
                             size="sm" 
                             variant="outline" 
                             className="text-red-500 hover:text-red-600 hover:bg-red-50"
-                            onClick={() => rejectMutation.mutate({ id: order.id, data: { reason: "Admin rejected" } })}
+                            onClick={() => rejectMutation.mutate({ id: order.id, data: { reason: "Admin rad etdi" } })}
                             disabled={rejectMutation.isPending}
                           >
-                            <X className="h-4 w-4 mr-1" /> Reject
+                            <X className="h-4 w-4 mr-1" /> Rad etish
                           </Button>
                         </div>
                       )}
                       {order.status !== 'pending' && (
                         <Button size="sm" variant="ghost" className="text-primary hover:bg-primary/10">
-                          <FileText className="h-4 w-4 mr-1" /> View Details
+                          <FileText className="h-4 w-4 mr-1" /> Tafsilotlar
                         </Button>
                       )}
                     </td>

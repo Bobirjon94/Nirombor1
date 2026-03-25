@@ -25,14 +25,14 @@ export default function Reports() {
     <div className="space-y-8">
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
-          <h1 className="text-3xl font-bold font-display">Analytics & Reports</h1>
-          <p className="text-muted-foreground">Deep dive into your business metrics.</p>
+          <h1 className="text-3xl font-bold font-display">Tahlil va hisobotlar</h1>
+          <p className="text-muted-foreground">Biznesingiz ko'rsatkichlarini chuqur o'rganing.</p>
         </div>
         <Tabs value={timeRange} onValueChange={setTimeRange}>
           <TabsList className="bg-muted">
-            <TabsTrigger value="week">Last 7 Days</TabsTrigger>
-            <TabsTrigger value="month">Last 30 Days</TabsTrigger>
-            <TabsTrigger value="all">All Time</TabsTrigger>
+            <TabsTrigger value="week">So'nggi 7 kun</TabsTrigger>
+            <TabsTrigger value="month">So'nggi 30 kun</TabsTrigger>
+            <TabsTrigger value="all">Barcha vaqt</TabsTrigger>
           </TabsList>
         </Tabs>
       </div>
@@ -41,25 +41,25 @@ export default function Reports() {
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
         <Card className="border-none shadow-md shadow-black/5">
           <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-medium text-muted-foreground flex items-center"><DollarSign className="h-4 w-4 mr-2 text-primary"/> Total Revenue</CardTitle>
+            <CardTitle className="text-sm font-medium text-muted-foreground flex items-center"><DollarSign className="h-4 w-4 mr-2 text-primary"/> Umumiy daromad</CardTitle>
           </CardHeader>
           <CardContent><div className="text-3xl font-bold font-display">{formatCurrency(financeData?.totalRevenue || 0)}</div></CardContent>
         </Card>
         <Card className="border-none shadow-md shadow-black/5">
           <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-medium text-muted-foreground flex items-center"><TrendingUp className="h-4 w-4 mr-2 text-emerald-500"/> Gross Profit</CardTitle>
+            <CardTitle className="text-sm font-medium text-muted-foreground flex items-center"><TrendingUp className="h-4 w-4 mr-2 text-emerald-500"/> Yalpi foyda</CardTitle>
           </CardHeader>
           <CardContent><div className="text-3xl font-bold font-display text-emerald-600">{formatCurrency(financeData?.grossProfit || 0)}</div></CardContent>
         </Card>
         <Card className="border-none shadow-md shadow-black/5">
           <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-medium text-muted-foreground flex items-center"><ShoppingBag className="h-4 w-4 mr-2 text-blue-500"/> Total Orders</CardTitle>
+            <CardTitle className="text-sm font-medium text-muted-foreground flex items-center"><ShoppingBag className="h-4 w-4 mr-2 text-blue-500"/> Umumiy buyurtmalar</CardTitle>
           </CardHeader>
           <CardContent><div className="text-3xl font-bold font-display">{financeData?.totalOrders || 0}</div></CardContent>
         </Card>
         <Card className="border-none shadow-md shadow-black/5">
           <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-medium text-muted-foreground flex items-center"><Target className="h-4 w-4 mr-2 text-purple-500"/> Avg Order Value</CardTitle>
+            <CardTitle className="text-sm font-medium text-muted-foreground flex items-center"><Target className="h-4 w-4 mr-2 text-purple-500"/> O'rtacha buyurtma qiymati</CardTitle>
           </CardHeader>
           <CardContent><div className="text-3xl font-bold font-display">{formatCurrency(financeData?.averageOrderValue || 0)}</div></CardContent>
         </Card>
@@ -67,7 +67,7 @@ export default function Reports() {
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <Card className="border-none shadow-md shadow-black/5">
-          <CardHeader><CardTitle>Sales Trend</CardTitle></CardHeader>
+          <CardHeader><CardTitle>Sotuv tendentsiyasi</CardTitle></CardHeader>
           <CardContent className="h-[300px]">
             <ResponsiveContainer width="100%" height="100%">
               <LineChart data={salesData?.data || []}>
@@ -82,7 +82,7 @@ export default function Reports() {
         </Card>
 
         <Card className="border-none shadow-md shadow-black/5">
-          <CardHeader><CardTitle>Revenue by Brand</CardTitle></CardHeader>
+          <CardHeader><CardTitle>Brendlar bo'yicha daromad</CardTitle></CardHeader>
           <CardContent className="h-[300px] flex items-center justify-center">
             {financeData?.revenueByBrand && financeData.revenueByBrand.length > 0 ? (
               <ResponsiveContainer width="100%" height="100%">
@@ -98,20 +98,20 @@ export default function Reports() {
                 </PieChart>
               </ResponsiveContainer>
             ) : (
-              <p className="text-muted-foreground">No data available</p>
+              <p className="text-muted-foreground">Ma'lumot mavjud emas</p>
             )}
           </CardContent>
         </Card>
 
         <Card className="border-none shadow-md shadow-black/5">
-          <CardHeader><CardTitle>Top Selling Products</CardTitle></CardHeader>
+          <CardHeader><CardTitle>Eng ko'p sotilgan mahsulotlar</CardTitle></CardHeader>
           <CardContent className="h-[300px]">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={topProducts || []} layout="vertical" margin={{top: 5, right: 30, left: 20, bottom: 5}}>
                 <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke="hsl(var(--border))" />
                 <XAxis type="number" axisLine={false} tickLine={false} tick={{fill: 'hsl(var(--muted-foreground))'}} />
                 <YAxis dataKey="productName" type="category" width={100} axisLine={false} tickLine={false} tick={{fill: 'hsl(var(--foreground))', fontSize: 12}} />
-                <Tooltip formatter={(v: number) => v + " units"} cursor={{fill: 'hsl(var(--muted)/0.5)'}} />
+                <Tooltip formatter={(v: number) => v + " dona"} cursor={{fill: 'hsl(var(--muted)/0.5)'}} />
                 <Bar dataKey="totalSold" fill="hsl(var(--chart-2))" radius={[0, 4, 4, 0]} maxBarSize={30} />
               </BarChart>
             </ResponsiveContainer>
@@ -119,7 +119,7 @@ export default function Reports() {
         </Card>
 
         <Card className="border-none shadow-md shadow-black/5">
-          <CardHeader><CardTitle>Top Performing Shops</CardTitle></CardHeader>
+          <CardHeader><CardTitle>Eng yaxshi do'konlar</CardTitle></CardHeader>
           <CardContent>
             <div className="space-y-4">
               {topShops?.map((shop, i) => (
@@ -128,7 +128,7 @@ export default function Reports() {
                     <div className="w-8 h-8 rounded-full bg-primary/10 text-primary flex items-center justify-center font-bold">{i + 1}</div>
                     <div>
                       <h4 className="font-semibold text-sm">{shop.shopName}</h4>
-                      <p className="text-xs text-muted-foreground">{shop.totalOrders} orders</p>
+                      <p className="text-xs text-muted-foreground">{shop.totalOrders} buyurtmalar</p>
                     </div>
                   </div>
                   <div className="text-right font-bold text-foreground">
@@ -136,22 +136,22 @@ export default function Reports() {
                   </div>
                 </div>
               ))}
-              {!topShops?.length && <p className="text-center py-4 text-muted-foreground">No shop data available</p>}
+              {!topShops?.length && <p className="text-center py-4 text-muted-foreground">Do'kon ma'lumotlari mavjud emas</p>}
             </div>
           </CardContent>
         </Card>
 
         <Card className="lg:col-span-2 border-none shadow-md shadow-black/5">
-          <CardHeader><CardTitle>Agent Performance</CardTitle></CardHeader>
+          <CardHeader><CardTitle>Agent samaradorligi</CardTitle></CardHeader>
           <CardContent>
             <div className="overflow-x-auto">
               <table className="w-full text-sm text-left">
                 <thead className="bg-muted/50 text-muted-foreground">
                   <tr>
                     <th className="px-4 py-3">Agent</th>
-                    <th className="px-4 py-3 text-center">Managed Shops</th>
-                    <th className="px-4 py-3 text-center">Orders Handled</th>
-                    <th className="px-4 py-3 text-right">Total Revenue</th>
+                    <th className="px-4 py-3 text-center">Boshqariladigan do'konlar</th>
+                    <th className="px-4 py-3 text-center">Bajarilgan buyurtmalar</th>
+                    <th className="px-4 py-3 text-right">Umumiy daromad</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border">
@@ -163,7 +163,7 @@ export default function Reports() {
                       <td className="px-4 py-3 text-right font-bold text-primary">{formatCurrency(agent.totalRevenue)}</td>
                     </tr>
                   ))}
-                  {!agentPerf?.length && <tr><td colSpan={4} className="text-center py-6 text-muted-foreground">No agent data available</td></tr>}
+                  {!agentPerf?.length && <tr><td colSpan={4} className="text-center py-6 text-muted-foreground">Agent ma'lumotlari mavjud emas</td></tr>}
                 </tbody>
               </table>
             </div>

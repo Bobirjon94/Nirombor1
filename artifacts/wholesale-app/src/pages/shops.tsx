@@ -30,7 +30,7 @@ export default function Shops() {
   const createMutation = useCreateShop({
     mutation: {
       onSuccess: () => {
-        toast({ title: "Shop created successfully" });
+        toast({ title: "Do'kon muvaffaqiyatli yaratildi" });
         queryClient.invalidateQueries({ queryKey: getListShopsQueryKey() });
         setIsCreateOpen(false);
         setFormData({ name: "", address: "", phone: "", email: "", agentId: "" });
@@ -41,7 +41,7 @@ export default function Shops() {
   const assignMutation = useAssignAgentToShop({
     mutation: {
       onSuccess: () => {
-        toast({ title: "Agent assigned successfully" });
+        toast({ title: "Agent muvaffaqiyatli belgilandi" });
         queryClient.invalidateQueries({ queryKey: getListShopsQueryKey() });
       }
     }
@@ -73,31 +73,31 @@ export default function Shops() {
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
-          <h1 className="text-3xl font-bold font-display">Shops</h1>
-          <p className="text-muted-foreground">Manage your wholesale customers and assign agents.</p>
+          <h1 className="text-3xl font-bold font-display">Do'konlar</h1>
+          <p className="text-muted-foreground">Ulgurji mijozlaringizni boshqaring va agentlarni biriktiring.</p>
         </div>
         
         {user?.role === 'admin' && (
           <Dialog open={isCreateOpen} onOpenChange={setIsCreateOpen}>
             <DialogTrigger asChild>
-              <Button className="rounded-xl shadow-md"><Plus className="h-4 w-4 mr-2" /> Add Shop</Button>
+              <Button className="rounded-xl shadow-md"><Plus className="h-4 w-4 mr-2" /> Do'kon yaratish</Button>
             </DialogTrigger>
             <DialogContent>
               <DialogHeader>
-                <DialogTitle>Create New Shop</DialogTitle>
+                <DialogTitle>Yangi do'kon yaratish</DialogTitle>
               </DialogHeader>
               <div className="space-y-4 py-4">
                 <div className="space-y-2">
-                  <Label>Shop Name *</Label>
+                  <Label>Do'kon nomi *</Label>
                   <Input value={formData.name} onChange={e => setFormData({...formData, name: e.target.value})} />
                 </div>
                 <div className="space-y-2">
-                  <Label>Address *</Label>
+                  <Label>Manzil *</Label>
                   <Input value={formData.address} onChange={e => setFormData({...formData, address: e.target.value})} />
                 </div>
                 <div className="grid grid-cols-2 gap-4">
                   <div className="space-y-2">
-                    <Label>Phone</Label>
+                    <Label>Telefon</Label>
                     <Input value={formData.phone} onChange={e => setFormData({...formData, phone: e.target.value})} />
                   </div>
                   <div className="space-y-2">
@@ -106,13 +106,13 @@ export default function Shops() {
                   </div>
                 </div>
                 <div className="space-y-2">
-                  <Label>Assign Agent</Label>
+                  <Label>Agent belgilash</Label>
                   <Select value={formData.agentId} onValueChange={v => setFormData({...formData, agentId: v})}>
                     <SelectTrigger>
-                      <SelectValue placeholder="Select an agent" />
+                      <SelectValue placeholder="Agentni tanlang" />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="none">None</SelectItem>
+                      <SelectItem value="none">Agent yo'q</SelectItem>
                       {agents.map(a => (
                         <SelectItem key={a.id} value={a.id.toString()}>{a.name}</SelectItem>
                       ))}
@@ -121,9 +121,9 @@ export default function Shops() {
                 </div>
               </div>
               <DialogFooter>
-                <Button variant="outline" onClick={() => setIsCreateOpen(false)}>Cancel</Button>
+                <Button variant="outline" onClick={() => setIsCreateOpen(false)}>Bekor qilish</Button>
                 <Button onClick={handleCreate} disabled={!formData.name || !formData.address || createMutation.isPending}>
-                  {createMutation.isPending ? "Creating..." : "Create Shop"}
+                  {createMutation.isPending ? "Yaratilmoqda..." : "Do'kon yaratish"}
                 </Button>
               </DialogFooter>
             </DialogContent>
@@ -136,23 +136,23 @@ export default function Shops() {
           <table className="w-full text-sm text-left">
             <thead className="bg-muted/50 text-muted-foreground font-medium border-b border-border">
               <tr>
-                <th className="px-6 py-4">Shop Info</th>
-                <th className="px-6 py-4">Contact</th>
-                <th className="px-6 py-4">Performance</th>
-                <th className="px-6 py-4">Status</th>
-                {user?.role === 'admin' && <th className="px-6 py-4 text-right">Agent Assignment</th>}
+                <th className="px-6 py-4">Do'kon ma'lumotlari</th>
+                <th className="px-6 py-4">Kontakt</th>
+                <th className="px-6 py-4">Samaradorlik</th>
+                <th className="px-6 py-4">Holat</th>
+                {user?.role === 'admin' && <th className="px-6 py-4 text-right">Agent belgilash</th>}
               </tr>
             </thead>
             <tbody className="divide-y divide-border bg-card">
               {isLoading ? (
                 <tr>
-                  <td colSpan={5} className="px-6 py-8 text-center text-muted-foreground">Loading shops...</td>
+                  <td colSpan={5} className="px-6 py-8 text-center text-muted-foreground">Do'konlar yuklanmoqda...</td>
                 </tr>
               ) : shops.length === 0 ? (
                 <tr>
                   <td colSpan={5} className="px-6 py-12 text-center text-muted-foreground">
                     <Store className="h-10 w-10 mx-auto mb-3 opacity-20" />
-                    <p>No shops found.</p>
+                    <p>Do'konlar topilmadi.</p>
                   </td>
                 </tr>
               ) : (
@@ -168,13 +168,13 @@ export default function Shops() {
                     </td>
                     <td className="px-6 py-4">
                       <div className="font-semibold">{formatCurrency(shop.totalRevenue)}</div>
-                      <div className="text-xs text-muted-foreground">{shop.totalOrders} orders</div>
+                      <div className="text-xs text-muted-foreground">{shop.totalOrders} buyurtmalar</div>
                     </td>
                     <td className="px-6 py-4">
                       {shop.isActive ? (
-                        <Badge className="bg-emerald-100 text-emerald-700 hover:bg-emerald-200 border-none shadow-sm">Active</Badge>
+                        <Badge className="bg-emerald-100 text-emerald-700 hover:bg-emerald-200 border-none shadow-sm">Faol</Badge>
                       ) : (
-                        <Badge variant="secondary" className="text-muted-foreground">Inactive</Badge>
+                        <Badge variant="secondary" className="text-muted-foreground">Nofaol</Badge>
                       )}
                     </td>
                     {user?.role === 'admin' && (
@@ -184,10 +184,10 @@ export default function Shops() {
                           onValueChange={(v) => handleAssignAgent(shop.id, v)}
                         >
                           <SelectTrigger className="w-[180px] ml-auto h-8 text-xs">
-                            <SelectValue placeholder="Assign agent" />
+                            <SelectValue placeholder="Agent belgilash" />
                           </SelectTrigger>
                           <SelectContent>
-                            <SelectItem value="none">No Agent</SelectItem>
+                            <SelectItem value="none">Agent yo'q</SelectItem>
                             {agents.map(a => (
                               <SelectItem key={a.id} value={a.id.toString()}>{a.name}</SelectItem>
                             ))}

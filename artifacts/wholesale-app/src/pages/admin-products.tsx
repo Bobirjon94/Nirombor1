@@ -27,15 +27,15 @@ export default function AdminProducts() {
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
-          <h1 className="text-3xl font-bold font-display">Products</h1>
-          <p className="text-muted-foreground">Manage your product catalog and pricing.</p>
+          <h1 className="text-3xl font-bold font-display">Mahsulotlar</h1>
+          <p className="text-muted-foreground">Mahsulot katalogingiz va narxlaringizni boshqaring.</p>
         </div>
         
         <div className="flex items-center gap-3 w-full sm:w-auto">
           <div className="relative flex-1 sm:w-64">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
             <Input 
-              placeholder="Search products..." 
+              placeholder="Qidirish..." 
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               className="pl-9 bg-card border-none shadow-sm"
@@ -54,24 +54,24 @@ export default function AdminProducts() {
           <table className="w-full text-sm text-left">
             <thead className="bg-muted/50 text-muted-foreground font-medium border-b border-border">
               <tr>
-                <th className="px-6 py-4">Product</th>
-                <th className="px-6 py-4">Brand & SKU</th>
-                <th className="px-6 py-4">Price (Retail/Wholesale)</th>
-                <th className="px-6 py-4">Stock</th>
-                <th className="px-6 py-4">Status</th>
-                <th className="px-6 py-4 text-right">Actions</th>
+                <th className="px-6 py-4">Mahsulot</th>
+                <th className="px-6 py-4">Brend va SKU</th>
+                <th className="px-6 py-4">Narx (Chakana/Ulgurji)</th>
+                <th className="px-6 py-4">Zaxira</th>
+                <th className="px-6 py-4">Holat</th>
+                <th className="px-6 py-4 text-right">Amallar</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
               {isLoading ? (
                 <tr>
-                  <td colSpan={6} className="px-6 py-8 text-center text-muted-foreground">Loading products...</td>
+                  <td colSpan={6} className="px-6 py-8 text-center text-muted-foreground">Yuklanmoqda...</td>
                 </tr>
               ) : products.length === 0 ? (
                 <tr>
                   <td colSpan={6} className="px-6 py-12 text-center text-muted-foreground">
                     <Package className="h-10 w-10 mx-auto mb-3 opacity-20" />
-                    <p>No products found.</p>
+                    <p>Mahsulotlar topilmadi.</p>
                   </td>
                 </tr>
               ) : (
@@ -96,9 +96,9 @@ export default function AdminProducts() {
                     </td>
                     <td className="px-6 py-4">
                       {product.isActive ? (
-                        <Badge variant="outline" className="bg-emerald-50 text-emerald-600 border-emerald-200">Active</Badge>
+                        <Badge variant="outline" className="bg-emerald-50 text-emerald-600 border-emerald-200">Faol</Badge>
                       ) : (
-                        <Badge variant="outline" className="bg-slate-50 text-slate-600">Inactive</Badge>
+                        <Badge variant="outline" className="bg-slate-50 text-slate-600">Nofaol</Badge>
                       )}
                     </td>
                     <td className="px-6 py-4 text-right">
@@ -137,14 +137,14 @@ function CreateProductDialog({ brands, open, onOpenChange }: { brands: any[], op
   const createMutation = useCreateProduct({
     mutation: {
       onSuccess: () => {
-        toast({ title: "Product created successfully!" });
+        toast({ title: "Mahsulot muvaffaqiyatli yaratildi!" });
         queryClient.invalidateQueries({ queryKey: getListProductsQueryKey() });
         onOpenChange(false);
         // reset form
         setName(""); setSku(""); setUnitPrice(""); setWholesalePrice("");
       },
       onError: (err) => {
-        toast({ title: "Error", description: err.message, variant: "destructive" });
+        toast({ title: "Xato", description: err.message, variant: "destructive" });
       }
     }
   });
@@ -169,17 +169,17 @@ function CreateProductDialog({ brands, open, onOpenChange }: { brands: any[], op
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogTrigger asChild>
         <Button className="bg-primary hover:bg-primary/90 text-white shadow-lg shadow-primary/20">
-          <Plus className="h-4 w-4 mr-2" /> Add Product
+          <Plus className="h-4 w-4 mr-2" /> Mahsulot qo'shish
         </Button>
       </DialogTrigger>
       <DialogContent className="sm:max-w-[500px]">
         <DialogHeader>
-          <DialogTitle>Create New Product</DialogTitle>
+          <DialogTitle>Yangi mahsulot yaratish</DialogTitle>
         </DialogHeader>
         <form onSubmit={handleSubmit} className="space-y-4 py-4">
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-2">
-              <Label>Product Name</Label>
+              <Label>Mahsulot nomi</Label>
               <Input required value={name} onChange={e => setName(e.target.value)} />
             </div>
             <div className="space-y-2">
@@ -189,10 +189,10 @@ function CreateProductDialog({ brands, open, onOpenChange }: { brands: any[], op
           </div>
           
           <div className="space-y-2">
-            <Label>Brand</Label>
+            <Label>Brend</Label>
             <Select value={brandId} onValueChange={setBrandId} required>
               <SelectTrigger>
-                <SelectValue placeholder="Select brand" />
+                <SelectValue placeholder="Brendni tanlang" />
               </SelectTrigger>
               <SelectContent>
                 {brands.map(b => (
@@ -204,23 +204,23 @@ function CreateProductDialog({ brands, open, onOpenChange }: { brands: any[], op
 
           <div className="grid grid-cols-3 gap-4">
             <div className="space-y-2">
-              <Label>Retail Price ($)</Label>
+              <Label>Chakana narx ($)</Label>
               <Input type="number" step="0.01" required value={unitPrice} onChange={e => setUnitPrice(e.target.value)} />
             </div>
             <div className="space-y-2">
-              <Label>Wholesale ($)</Label>
+              <Label>Ulgurji narx ($)</Label>
               <Input type="number" step="0.01" required value={wholesalePrice} onChange={e => setWholesalePrice(e.target.value)} />
             </div>
             <div className="space-y-2">
-              <Label>Unit</Label>
-              <Input required value={unit} onChange={e => setUnit(e.target.value)} placeholder="piece, box, kg..." />
+              <Label>Birlik</Label>
+              <Input required value={unit} onChange={e => setUnit(e.target.value)} placeholder="dona, quti, kg..." />
             </div>
           </div>
           
           <DialogFooter className="pt-4">
-            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>
+            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>Bekor qilish</Button>
             <Button type="submit" disabled={createMutation.isPending}>
-              {createMutation.isPending ? "Saving..." : "Create Product"}
+              {createMutation.isPending ? "Saqlanmoqda..." : "Mahsulot yaratish"}
             </Button>
           </DialogFooter>
         </form>

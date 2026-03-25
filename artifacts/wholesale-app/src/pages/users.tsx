@@ -103,32 +103,32 @@ export default function Users() {
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
-          <h1 className="text-3xl font-bold font-display">Users</h1>
-          <p className="text-muted-foreground">Manage system access and roles.</p>
+          <h1 className="text-3xl font-bold font-display">Foydalanuvchilar</h1>
+          <p className="text-muted-foreground">Tizimga kirish va rollarni boshqaring.</p>
         </div>
         
         <Dialog open={isCreateOpen} onOpenChange={(o) => { setIsCreateOpen(o); if(!o) resetForm(); }}>
           <DialogTrigger asChild>
-            <Button className="rounded-xl shadow-md"><Plus className="h-4 w-4 mr-2" /> Add User</Button>
+            <Button className="rounded-xl shadow-md"><Plus className="h-4 w-4 mr-2" /> Foydalanuvchi qo'shish</Button>
           </DialogTrigger>
           <DialogContent>
             <DialogHeader>
-              <DialogTitle>Create New User</DialogTitle>
+              <DialogTitle>Yangi foydalanuvchi yaratish</DialogTitle>
             </DialogHeader>
             <div className="grid gap-4 py-4">
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-2">
-                  <Label>Username *</Label>
+                  <Label>Foydalanuvchi nomi *</Label>
                   <Input value={formData.username} onChange={e => setFormData({...formData, username: e.target.value})} />
                 </div>
                 <div className="space-y-2">
-                  <Label>Password *</Label>
+                  <Label>Parol *</Label>
                   <Input type="password" value={formData.password} onChange={e => setFormData({...formData, password: e.target.value})} />
                 </div>
               </div>
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-2">
-                  <Label>Full Name *</Label>
+                  <Label>To'liq ism *</Label>
                   <Input value={formData.name} onChange={e => setFormData({...formData, name: e.target.value})} />
                 </div>
                 <div className="space-y-2">
@@ -138,27 +138,27 @@ export default function Users() {
               </div>
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-2">
-                  <Label>Role *</Label>
+                  <Label>Rol *</Label>
                   <Select value={formData.role} onValueChange={v => setFormData({...formData, role: v})}>
                     <SelectTrigger><SelectValue /></SelectTrigger>
                     <SelectContent>
                       <SelectItem value="admin">Admin</SelectItem>
-                      <SelectItem value="agent">Sales Agent</SelectItem>
-                      <SelectItem value="shop">Shop User</SelectItem>
-                      <SelectItem value="delivery">Delivery Driver</SelectItem>
+                      <SelectItem value="agent">Savdo agenti</SelectItem>
+                      <SelectItem value="shop">Do'kon foydalanuvchisi</SelectItem>
+                      <SelectItem value="delivery">Yetkazib beruvchi haydovchi</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>
                 <div className="space-y-2">
-                  <Label>Phone</Label>
+                  <Label>Telefon</Label>
                   <Input value={formData.phone} onChange={e => setFormData({...formData, phone: e.target.value})} />
                 </div>
               </div>
             </div>
             <DialogFooter>
-              <Button variant="outline" onClick={() => setIsCreateOpen(false)}>Cancel</Button>
+              <Button variant="outline" onClick={() => setIsCreateOpen(false)}>Bekor qilish</Button>
               <Button onClick={handleCreate} disabled={!formData.username || !formData.password || !formData.name || !formData.email || createMutation.isPending}>
-                {createMutation.isPending ? "Creating..." : "Create User"}
+                {createMutation.isPending ? "Yaratilmoqda..." : "Foydalanuvchi yaratish"}
               </Button>
             </DialogFooter>
           </DialogContent>
@@ -167,11 +167,11 @@ export default function Users() {
 
       <Tabs value={roleFilter || "all"} onValueChange={(v) => setRoleFilter(v === "all" ? undefined : v)} className="w-full">
         <TabsList>
-          <TabsTrigger value="all">All Users</TabsTrigger>
-          <TabsTrigger value="admin">Admins</TabsTrigger>
-          <TabsTrigger value="agent">Agents</TabsTrigger>
-          <TabsTrigger value="shop">Shops</TabsTrigger>
-          <TabsTrigger value="delivery">Drivers</TabsTrigger>
+          <TabsTrigger value="all">Barcha foydalanuvchilar</TabsTrigger>
+          <TabsTrigger value="admin">Adminlar</TabsTrigger>
+          <TabsTrigger value="agent">Agentlar</TabsTrigger>
+          <TabsTrigger value="shop">Do'konlar</TabsTrigger>
+          <TabsTrigger value="delivery">Haydovchilar</TabsTrigger>
         </TabsList>
       </Tabs>
 
@@ -180,23 +180,23 @@ export default function Users() {
           <table className="w-full text-sm text-left">
             <thead className="bg-muted/50 text-muted-foreground font-medium border-b border-border">
               <tr>
-                <th className="px-6 py-4">User</th>
-                <th className="px-6 py-4">Contact</th>
-                <th className="px-6 py-4">Role</th>
-                <th className="px-6 py-4">Status</th>
-                <th className="px-6 py-4 text-right">Actions</th>
+                <th className="px-6 py-4">Foydalanuvchi</th>
+                <th className="px-6 py-4">Kontakt</th>
+                <th className="px-6 py-4">Rol</th>
+                <th className="px-6 py-4">Holat</th>
+                <th className="px-6 py-4 text-right">Amallar</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border bg-card">
               {isLoading ? (
                 <tr>
-                  <td colSpan={5} className="px-6 py-8 text-center text-muted-foreground">Loading users...</td>
+                  <td colSpan={5} className="px-6 py-8 text-center text-muted-foreground">Foydalanuvchilar yuklanmoqda...</td>
                 </tr>
               ) : users.length === 0 ? (
                 <tr>
                   <td colSpan={5} className="px-6 py-12 text-center text-muted-foreground">
                     <UsersIcon className="h-10 w-10 mx-auto mb-3 opacity-20" />
-                    <p>No users found.</p>
+                    <p>Foydalanuvchilar topilmadi.</p>
                   </td>
                 </tr>
               ) : (
@@ -211,13 +211,13 @@ export default function Users() {
                       <div className="text-xs text-muted-foreground">{u.phone || '-'}</div>
                     </td>
                     <td className="px-6 py-4">
-                      <Badge variant="outline" className="capitalize">{u.role}</Badge>
+                      <Badge variant="outline" className="capitalize">{u.role === 'admin' ? 'Admin' : u.role === 'agent' ? 'Agent' : u.role === 'shop' ? 'Do\'kon' : 'Haydovchi'}</Badge>
                     </td>
                     <td className="px-6 py-4">
                       {u.isActive ? (
-                        <Badge className="bg-emerald-100 text-emerald-700 hover:bg-emerald-200 border-none shadow-sm">Active</Badge>
+                        <Badge className="bg-emerald-100 text-emerald-700 hover:bg-emerald-200 border-none shadow-sm">Faol</Badge>
                       ) : (
-                        <Badge variant="secondary" className="text-muted-foreground">Inactive</Badge>
+                        <Badge variant="secondary" className="text-muted-foreground">Nofaol</Badge>
                       )}
                     </td>
                     <td className="px-6 py-4 text-right">
@@ -226,7 +226,7 @@ export default function Users() {
                           <Edit className="h-4 w-4" />
                         </Button>
                         <Button size="icon" variant="ghost" className="h-8 w-8 text-destructive" onClick={() => {
-                          if (confirm('Are you sure you want to delete this user?')) {
+                          if (confirm('Ushbu foydalanuvchini o\'chirishga ishonchingiz komilmi?')) {
                             deleteMutation.mutate({ id: u.id });
                           }
                         }}>
@@ -246,11 +246,11 @@ export default function Users() {
       <Dialog open={isEditOpen} onOpenChange={setIsEditOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Edit User</DialogTitle>
+            <DialogTitle>Foydalanuvchini tahrirlash</DialogTitle>
           </DialogHeader>
           <div className="grid gap-4 py-4">
             <div className="space-y-2">
-              <Label>Full Name *</Label>
+              <Label>To'liq ism *</Label>
               <Input value={formData.name} onChange={e => setFormData({...formData, name: e.target.value})} />
             </div>
             <div className="space-y-2">
@@ -258,21 +258,21 @@ export default function Users() {
               <Input type="email" value={formData.email} onChange={e => setFormData({...formData, email: e.target.value})} />
             </div>
             <div className="space-y-2">
-              <Label>Phone</Label>
+              <Label>Telefon</Label>
               <Input value={formData.phone} onChange={e => setFormData({...formData, phone: e.target.value})} />
             </div>
             <div className="flex items-center justify-between mt-2 p-3 border border-border rounded-xl bg-muted/30">
               <div className="space-y-0.5">
-                <Label>Active Status</Label>
-                <p className="text-xs text-muted-foreground">Allow user to log in</p>
+                <Label>Faol holati</Label>
+                <p className="text-xs text-muted-foreground">Foydalanuvchiga tizimga kirishga ruxsat berish</p>
               </div>
               <Switch checked={formData.isActive} onCheckedChange={c => setFormData({...formData, isActive: c})} />
             </div>
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setIsEditOpen(false)}>Cancel</Button>
+            <Button variant="outline" onClick={() => setIsEditOpen(false)}>Bekor qilish</Button>
             <Button onClick={handleUpdate} disabled={updateMutation.isPending}>
-              {updateMutation.isPending ? "Saving..." : "Save Changes"}
+              {updateMutation.isPending ? "Saqlanmoqda..." : "O'zgarishlarni saqlash"}
             </Button>
           </DialogFooter>
         </DialogContent>

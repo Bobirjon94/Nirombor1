@@ -34,7 +34,7 @@ export default function MyDeliveries() {
   const updateStatusMutation = useUpdateDeliveryStatus({
     mutation: {
       onSuccess: () => {
-        toast({ title: "Delivery status updated" });
+        toast({ title: "Yetkazib berish holati yangilandi" });
         queryClient.invalidateQueries({ queryKey: getListDeliveriesQueryKey() });
       }
     }
@@ -49,22 +49,22 @@ export default function MyDeliveries() {
   return (
     <div className="space-y-8">
       <div>
-        <h1 className="text-3xl font-bold font-display">My Routes</h1>
-        <p className="text-muted-foreground">Manage your assigned deliveries for today.</p>
+        <h1 className="text-3xl font-bold font-display">Mening yo'nalishlarim</h1>
+        <p className="text-muted-foreground">Bugungi tayinlangan yetkazib berishlaringizni boshqaring.</p>
       </div>
 
       <div>
         <h2 className="text-xl font-bold mb-4 flex items-center gap-2">
-          <Navigation className="h-5 w-5 text-primary" /> Active Deliveries
+          <Navigation className="h-5 w-5 text-primary" /> Faol yetkazib berishlar
           <Badge className="ml-2 bg-primary/20 text-primary hover:bg-primary/20">{activeDeliveries.length}</Badge>
         </h2>
         
         {isLoading ? (
-          <p className="text-muted-foreground">Loading routes...</p>
+          <p className="text-muted-foreground">Yo'nalishlar yuklanmoqda...</p>
         ) : activeDeliveries.length === 0 ? (
           <Card className="border-none shadow-sm bg-card border border-dashed text-center py-12">
             <Package className="h-10 w-10 mx-auto mb-3 opacity-20" />
-            <p className="text-muted-foreground">You have no active deliveries assigned right now.</p>
+            <p className="text-muted-foreground">Hozirda sizga tayinlangan faol yetkazib berishlar yo'q.</p>
           </Card>
         ) : (
           <div className="grid gap-4">
@@ -76,9 +76,9 @@ export default function MyDeliveries() {
                     <div className="space-y-3">
                       <div className="flex items-center gap-3">
                         <Badge variant="outline" className={`uppercase ${delivery.status === 'in_transit' ? 'bg-amber-100 text-amber-700 border-amber-200' : 'bg-blue-100 text-blue-700 border-blue-200'}`}>
-                          {delivery.status.replace('_', ' ')}
+                          {delivery.status === 'assigned' ? 'Belgilangan' : delivery.status === 'in_transit' ? 'Yo\'lda' : delivery.status}
                         </Badge>
-                        <span className="font-mono text-sm font-semibold text-muted-foreground">Order #{delivery.orderNumber}</span>
+                        <span className="font-mono text-sm font-semibold text-muted-foreground">Buyurtma #{delivery.orderNumber}</span>
                       </div>
                       
                       <div>
@@ -93,17 +93,17 @@ export default function MyDeliveries() {
                     <div className="flex flex-col gap-2 min-w-[150px]">
                       {delivery.status === 'assigned' && (
                         <Button className="w-full bg-blue-600 hover:bg-blue-700 text-white" onClick={() => handleUpdateStatus(delivery.id, 'in_transit')}>
-                          <Navigation className="h-4 w-4 mr-2" /> Start Route
+                          <Navigation className="h-4 w-4 mr-2" /> Yetkazishni boshlash
                         </Button>
                       )}
                       
                       {delivery.status === 'in_transit' && (
                         <>
                           <Button className="w-full bg-emerald-600 hover:bg-emerald-700 text-white" onClick={() => handleUpdateStatus(delivery.id, 'delivered')}>
-                            <CheckCircle2 className="h-4 w-4 mr-2" /> Mark Delivered
+                            <CheckCircle2 className="h-4 w-4 mr-2" /> Yetkazildi deb belgilash
                           </Button>
                           <Button variant="outline" className="w-full text-red-600 border-red-200 hover:bg-red-50" onClick={() => handleUpdateStatus(delivery.id, 'failed')}>
-                            <AlertCircle className="h-4 w-4 mr-2" /> Report Issue
+                            <AlertCircle className="h-4 w-4 mr-2" /> Muammo haqida xabar berish
                           </Button>
                         </>
                       )}
@@ -117,21 +117,21 @@ export default function MyDeliveries() {
       </div>
 
       <div className="pt-6">
-        <h2 className="text-xl font-bold mb-4 text-muted-foreground">Past Deliveries</h2>
+        <h2 className="text-xl font-bold mb-4 text-muted-foreground">O'tgan yetkazib berishlar</h2>
         <div className="bg-card border border-border rounded-xl overflow-hidden shadow-sm">
           <table className="w-full text-sm text-left">
             <thead className="bg-muted/30 text-muted-foreground">
               <tr>
-                <th className="px-4 py-3">Order</th>
-                <th className="px-4 py-3">Shop</th>
-                <th className="px-4 py-3">Status</th>
-                <th className="px-4 py-3 text-right">Date</th>
+                <th className="px-4 py-3">Buyurtma</th>
+                <th className="px-4 py-3">Do'kon</th>
+                <th className="px-4 py-3">Holat</th>
+                <th className="px-4 py-3 text-right">Sana</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
               {pastDeliveries.length === 0 ? (
                 <tr>
-                  <td colSpan={4} className="px-4 py-6 text-center text-muted-foreground">No past deliveries.</td>
+                  <td colSpan={4} className="px-4 py-6 text-center text-muted-foreground">O'tgan yetkazib berishlar yo'q.</td>
                 </tr>
               ) : (
                 pastDeliveries.map(d => (
@@ -140,7 +140,7 @@ export default function MyDeliveries() {
                     <td className="px-4 py-3 font-medium">{d.shopName}</td>
                     <td className="px-4 py-3">
                       <Badge variant="outline" className={`text-[10px] uppercase px-1.5 py-0 ${d.status === 'delivered' ? 'text-emerald-600 border-emerald-200' : 'text-red-600 border-red-200'}`}>
-                        {d.status}
+                        {d.status === 'delivered' ? 'Yetkazilgan' : d.status === 'failed' ? 'Muvaffaqiyatsiz' : d.status}
                       </Badge>
                     </td>
                     <td className="px-4 py-3 text-right text-muted-foreground">{format(new Date(d.updatedAt), 'MMM dd, HH:mm')}</td>

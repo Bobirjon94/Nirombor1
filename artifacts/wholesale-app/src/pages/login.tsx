@@ -25,8 +25,8 @@ export default function Login() {
       },
       onError: (error) => {
         toast({
-          title: "Login Failed",
-          description: error.message || "Invalid credentials. Please try again.",
+          title: "Kirish muvaffaqiyatsiz tugadi",
+          description: error.message || "Noto'g'ri ma'lumotlar. Iltimos qaytadan urunib ko'ring.",
           variant: "destructive"
         });
       }
@@ -58,17 +58,17 @@ export default function Login() {
               <Boxes className="w-10 h-10" />
             </div>
             <h1 className="text-4xl font-display font-bold tracking-tight text-foreground">
-              Welcome back
+              Xush kelibsiz
             </h1>
             <p className="mt-2 text-muted-foreground text-lg">
-              Sign in to DistriHub Wholesale System
+              DistriHub Ulgurji Tizimiga kiring
             </p>
           </div>
 
           <form onSubmit={handleSubmit} className="space-y-6 mt-8">
             <div className="space-y-4">
               <div className="space-y-2">
-                <Label htmlFor="username" className="text-sm font-medium">Username</Label>
+                <Label htmlFor="username" className="text-sm font-medium">Foydalanuvchi nomi</Label>
                 <Input 
                   id="username"
                   type="text" 
@@ -82,7 +82,7 @@ export default function Login() {
               
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
-                  <Label htmlFor="password" className="text-sm font-medium">Password</Label>
+                  <Label htmlFor="password" className="text-sm font-medium">Parol</Label>
                 </div>
                 <Input 
                   id="password"
@@ -102,19 +102,19 @@ export default function Login() {
               disabled={loginMutation.isPending}
             >
               {loginMutation.isPending ? (
-                <><Loader2 className="mr-2 h-5 w-5 animate-spin" /> Signing in...</>
-              ) : "Sign In"}
+                <><Loader2 className="mr-2 h-5 w-5 animate-spin" /> Kirilmoqda...</>
+              ) : "Kirish"}
             </Button>
             
             <div className="mt-6 text-center text-sm text-muted-foreground bg-muted/50 p-4 rounded-xl border border-border/50">
-              <p className="font-semibold mb-1">Demo Accounts:</p>
+              <p className="font-semibold mb-1">Demo hisoblar:</p>
               <div className="grid grid-cols-2 gap-2 text-xs">
                 <span>Admin: <code className="bg-background px-1 py-0.5 rounded">admin</code></span>
-                <span>Shop: <code className="bg-background px-1 py-0.5 rounded">shop1</code></span>
+                <span>Do'kon: <code className="bg-background px-1 py-0.5 rounded">shop1</code></span>
                 <span>Agent: <code className="bg-background px-1 py-0.5 rounded">agent1</code></span>
-                <span>Driver: <code className="bg-background px-1 py-0.5 rounded">driver1</code></span>
+                <span>Haydovchi: <code className="bg-background px-1 py-0.5 rounded">driver1</code></span>
               </div>
-              <p className="mt-2 opacity-70">(Passwords: admin123 / shop123 / agent123 / driver123)</p>
+              <p className="mt-2 opacity-70">(Parollar: admin123 / shop123 / agent123 / driver123)</p>
             </div>
           </form>
         </div>
@@ -130,8 +130,8 @@ export default function Login() {
         />
         <div className="absolute inset-0 bg-gradient-to-t from-zinc-950 via-zinc-950/20 to-transparent z-20" />
         <div className="absolute bottom-12 left-12 right-12 z-30">
-          <h2 className="text-3xl font-display font-bold text-white mb-2">Streamline Your Supply Chain</h2>
-          <p className="text-zinc-300 text-lg max-w-lg">Manage inventory, approve orders, and track deliveries in real-time with our comprehensive platform.</p>
+          <h2 className="text-3xl font-display font-bold text-white mb-2">Ta'minot zanjiringizni soddalashtiring</h2>
+          <p className="text-zinc-300 text-lg max-w-lg">Real vaqtda inventarni boshqaring, buyurtmalarni tasdiqlang va yetkazib berishni kuzating</p>
         </div>
       </div>
     </div>

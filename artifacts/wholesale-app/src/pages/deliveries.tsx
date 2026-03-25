@@ -27,7 +27,7 @@ export default function Deliveries() {
   const assignMutation = useAssignDelivery({
     mutation: {
       onSuccess: () => {
-        toast({ title: "Delivery assigned successfully" });
+        toast({ title: "Yetkazib berish muvaffaqiyatli belgilandi" });
         queryClient.invalidateQueries({ queryKey: getListDeliveriesQueryKey() });
       }
     }
@@ -36,7 +36,7 @@ export default function Deliveries() {
   const updateStatusMutation = useUpdateDeliveryStatus({
     mutation: {
       onSuccess: () => {
-        toast({ title: "Delivery status updated" });
+        toast({ title: "Yetkazib berish holati yangilandi" });
         queryClient.invalidateQueries({ queryKey: getListDeliveriesQueryKey() });
       }
     }
@@ -71,19 +71,22 @@ export default function Deliveries() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-3xl font-bold font-display">Deliveries</h1>
-        <p className="text-muted-foreground">Manage and track order deliveries.</p>
+        <h1 className="text-3xl font-bold font-display">Yetkazib berish</h1>
+        <p className="text-muted-foreground">Buyurtmalarni yetkazib berishni boshqaring va kuzatib boring.</p>
       </div>
 
       <div className="flex gap-2 pb-2 overflow-x-auto hide-scrollbar">
-        {['all', 'pending', 'assigned', 'in_transit', 'delivered', 'failed'].map((status) => (
+        {['barchasi', 'kutilmoqda', 'belgilangan', 'yo\'lda', 'yetkazilgan', 'muvaffaqiyatsiz'].map((status) => (
           <Button 
             key={status}
-            variant={statusFilter === (status === 'all' ? undefined : status) ? 'default' : 'outline'}
+            variant={statusFilter === (status === 'barchasi' ? undefined : status === 'kutilmoqda' ? 'pending' : status === 'belgilangan' ? 'assigned' : status === 'yo\'lda' ? 'in_transit' : status === 'yetkazilgan' ? 'delivered' : 'failed') ? 'default' : 'outline'}
             className="capitalize rounded-full px-5"
-            onClick={() => setStatusFilter(status === 'all' ? undefined : status)}
+            onClick={() => {
+              const val = status === 'barchasi' ? undefined : status === 'kutilmoqda' ? 'pending' : status === 'belgilangan' ? 'assigned' : status === 'yo\'lda' ? 'in_transit' : status === 'yetkazilgan' ? 'delivered' : 'failed';
+              setStatusFilter(val);
+            }}
           >
-            {status.replace('_', ' ')}
+            {status}
           </Button>
         ))}
       </div>
@@ -93,23 +96,23 @@ export default function Deliveries() {
           <table className="w-full text-sm text-left">
             <thead className="bg-muted/50 text-muted-foreground font-medium border-b border-border">
               <tr>
-                <th className="px-6 py-4">Order Ref</th>
-                <th className="px-6 py-4">Destination</th>
-                <th className="px-6 py-4">Schedule</th>
-                <th className="px-6 py-4">Status</th>
-                <th className="px-6 py-4 text-right">Driver / Actions</th>
+                <th className="px-6 py-4">Buyurtma raqami</th>
+                <th className="px-6 py-4">Manzil</th>
+                <th className="px-6 py-4">Jadval</th>
+                <th className="px-6 py-4">Holat</th>
+                <th className="px-6 py-4 text-right">Haydovchi / Amallar</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border bg-card">
               {isLoading ? (
                 <tr>
-                  <td colSpan={5} className="px-6 py-8 text-center text-muted-foreground">Loading deliveries...</td>
+                  <td colSpan={5} className="px-6 py-8 text-center text-muted-foreground">Yetkazib berishlar yuklanmoqda...</td>
                 </tr>
               ) : deliveries.length === 0 ? (
                 <tr>
                   <td colSpan={5} className="px-6 py-12 text-center text-muted-foreground">
                     <Truck className="h-10 w-10 mx-auto mb-3 opacity-20" />
-                    <p>No deliveries found for this status.</p>
+                    <p>Ushbu holat bo'yicha yetkazib berishlar topilmadi.</p>
                   </td>
                 </tr>
               ) : (
@@ -136,7 +139,7 @@ export default function Deliveries() {
                     </td>
                     <td className="px-6 py-4">
                       <Badge variant="outline" className={`uppercase text-[10px] px-2 py-0.5 ${getStatusColor(delivery.status)}`}>
-                        {delivery.status.replace('_', ' ')}
+                        {delivery.status === 'pending' ? 'Kutilmoqda' : delivery.status === 'assigned' ? 'Belgilangan' : delivery.status === 'in_transit' ? 'Yo\'lda' : delivery.status === 'delivered' ? 'Yetkazilgan' : delivery.status === 'failed' ? 'Muvaffaqiyatsiz' : delivery.status}
                       </Badge>
                     </td>
                     <td className="px-6 py-4 text-right">
@@ -145,7 +148,7 @@ export default function Deliveries() {
                           onValueChange={(v) => handleAssign(delivery.id, v)}
                         >
                           <SelectTrigger className="w-[180px] ml-auto h-8 text-xs">
-                            <SelectValue placeholder="Assign driver" />
+                            <SelectValue placeholder="Haydovchi belgilash" />
                           </SelectTrigger>
                           <SelectContent>
                             {drivers.map(d => (
@@ -161,16 +164,16 @@ export default function Deliveries() {
                           
                           {delivery.status === 'assigned' && (
                             <Button size="sm" variant="outline" className="h-7 text-xs bg-amber-50 hover:bg-amber-100 text-amber-700 border-amber-200" onClick={() => handleStatusUpdate(delivery.id, 'in_transit')}>
-                              Mark In Transit
+                              Yo'lga chiqish
                             </Button>
                           )}
                           {delivery.status === 'in_transit' && (
                             <div className="flex gap-2">
                               <Button size="sm" variant="outline" className="h-7 text-xs bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border-emerald-200" onClick={() => handleStatusUpdate(delivery.id, 'delivered')}>
-                                Delivered
+                                Yetkazildi
                               </Button>
                               <Button size="sm" variant="outline" className="h-7 text-xs bg-red-50 hover:bg-red-100 text-red-700 border-red-200" onClick={() => handleStatusUpdate(delivery.id, 'failed')}>
-                                Failed
+                                Muvaffaqiyatsiz
                               </Button>
                             </div>
                           )}

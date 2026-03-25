@@ -32,15 +32,15 @@ function AdminDashboard() {
   return (
     <div className="space-y-8">
       <div>
-        <h1 className="text-3xl font-bold font-display text-foreground">Overview</h1>
-        <p className="text-muted-foreground mt-1 text-lg">Welcome back. Here's what's happening today.</p>
+        <h1 className="text-3xl font-bold font-display text-foreground">Umumiy ko'rinish</h1>
+        <p className="text-muted-foreground mt-1 text-lg">Xush kelibsiz. Bugungi yangiliklar.</p>
       </div>
 
       {/* KPI Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
         <Card className="border-none shadow-md shadow-black/5 hover:shadow-lg transition-all">
           <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <CardTitle className="text-sm font-medium text-muted-foreground">Total Revenue</CardTitle>
+            <CardTitle className="text-sm font-medium text-muted-foreground">Umumiy daromad</CardTitle>
             <div className="p-2 bg-primary/10 rounded-lg text-primary">
               <DollarSign className="h-5 w-5" />
             </div>
@@ -49,14 +49,14 @@ function AdminDashboard() {
             <div className="text-3xl font-bold font-display">{formatCurrency(stats.totalRevenue)}</div>
             <p className={`text-sm mt-2 flex items-center font-medium ${stats.revenueGrowth >= 0 ? 'text-emerald-600' : 'text-red-600'}`}>
               <TrendingUp className={`h-4 w-4 mr-1 ${stats.revenueGrowth < 0 && 'rotate-180'}`} />
-              {Math.abs(stats.revenueGrowth)}% from last month
+              {Math.abs(stats.revenueGrowth)}% o'tgan oyga nisbatan
             </p>
           </CardContent>
         </Card>
 
         <Card className="border-none shadow-md shadow-black/5 hover:shadow-lg transition-all">
           <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <CardTitle className="text-sm font-medium text-muted-foreground">Active Orders</CardTitle>
+            <CardTitle className="text-sm font-medium text-muted-foreground">Faol buyurtmalar</CardTitle>
             <div className="p-2 bg-blue-500/10 rounded-lg text-blue-600">
               <ShoppingCart className="h-5 w-5" />
             </div>
@@ -64,14 +64,14 @@ function AdminDashboard() {
           <CardContent>
             <div className="text-3xl font-bold font-display">{stats.totalOrders}</div>
             <p className="text-sm text-muted-foreground mt-2 font-medium">
-              <span className="text-amber-500 font-bold">{stats.pendingOrders}</span> awaiting approval
+              <span className="text-amber-500 font-bold">{stats.pendingOrders}</span> tasdiqlash kutilmoqda
             </p>
           </CardContent>
         </Card>
 
         <Card className="border-none shadow-md shadow-black/5 hover:shadow-lg transition-all">
           <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <CardTitle className="text-sm font-medium text-muted-foreground">Inventory Alerts</CardTitle>
+            <CardTitle className="text-sm font-medium text-muted-foreground">Ombor ogohlantirishlari</CardTitle>
             <div className="p-2 bg-red-500/10 rounded-lg text-red-600">
               <PackageOpen className="h-5 w-5" />
             </div>
@@ -79,14 +79,14 @@ function AdminDashboard() {
           <CardContent>
             <div className="text-3xl font-bold font-display text-red-600">{stats.lowStockProducts}</div>
             <p className="text-sm text-muted-foreground mt-2 font-medium">
-              Products below minimum threshold
+              Minimal darajadan past mahsulotlar
             </p>
           </CardContent>
         </Card>
 
         <Card className="border-none shadow-md shadow-black/5 hover:shadow-lg transition-all">
           <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <CardTitle className="text-sm font-medium text-muted-foreground">Deliveries</CardTitle>
+            <CardTitle className="text-sm font-medium text-muted-foreground">Yetkazib berish</CardTitle>
             <div className="p-2 bg-purple-500/10 rounded-lg text-purple-600">
               <Truck className="h-5 w-5" />
             </div>
@@ -94,7 +94,7 @@ function AdminDashboard() {
           <CardContent>
             <div className="text-3xl font-bold font-display">{stats.pendingDeliveries}</div>
             <p className="text-sm text-muted-foreground mt-2 font-medium">
-              Pending deliveries to assign
+              Belgilanishi kutilayotgan yetkazib berishlar
             </p>
           </CardContent>
         </Card>
@@ -104,8 +104,8 @@ function AdminDashboard() {
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <Card className="lg:col-span-2 border-none shadow-md shadow-black/5">
           <CardHeader>
-            <CardTitle>Revenue Overview</CardTitle>
-            <CardDescription>Monthly revenue performance for the current year</CardDescription>
+            <CardTitle>Daromad umumiy ko'rinishi</CardTitle>
+            <CardDescription>Joriy yil uchun oylik daromad ko'rsatkichi</CardDescription>
           </CardHeader>
           <CardContent className="h-[350px]">
             <ResponsiveContainer width="100%" height="100%">
@@ -116,7 +116,7 @@ function AdminDashboard() {
                 <Tooltip 
                   cursor={{fill: 'hsl(var(--muted)/0.5)'}}
                   contentStyle={{borderRadius: '8px', border: 'none', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)'}}
-                  formatter={(value: number) => [formatCurrency(value), 'Revenue']}
+                  formatter={(value: number) => [formatCurrency(value), 'Daromad']}
                 />
                 <Bar dataKey="revenue" fill="hsl(var(--primary))" radius={[4, 4, 0, 0]} maxBarSize={50} />
               </BarChart>
@@ -126,8 +126,8 @@ function AdminDashboard() {
 
         <Card className="border-none shadow-md shadow-black/5">
           <CardHeader>
-            <CardTitle>Recent Orders</CardTitle>
-            <CardDescription>Latest orders needing attention</CardDescription>
+            <CardTitle>So'nggi buyurtmalar</CardTitle>
+            <CardDescription>E'tibor talab qiladigan so'nggi buyurtmalar</CardDescription>
           </CardHeader>
           <CardContent>
             <div className="space-y-5">
@@ -149,7 +149,7 @@ function AdminDashboard() {
                   <div className="text-right">
                     <p className="text-sm font-bold">{formatCurrency(order.total)}</p>
                     <Badge variant={order.status === 'pending' ? 'outline' : 'secondary'} className="mt-1 text-[10px] uppercase">
-                      {order.status}
+                      {order.status === 'pending' ? 'Kutilmoqda' : order.status === 'approved' ? 'Tasdiqlangan' : order.status}
                     </Badge>
                   </div>
                 </div>
@@ -157,7 +157,7 @@ function AdminDashboard() {
               {stats.recentOrders.length === 0 && (
                 <div className="text-center py-8 text-muted-foreground flex flex-col items-center">
                   <AlertCircle className="h-8 w-8 mb-2 opacity-20" />
-                  <p>No recent orders</p>
+                  <p>So'nggi buyurtmalar yo'q</p>
                 </div>
               )}
             </div>
@@ -173,14 +173,14 @@ function ShopDashboard() {
   return (
     <div className="space-y-6">
       <div className="bg-primary/5 border border-primary/20 rounded-2xl p-8">
-        <h1 className="text-3xl font-display font-bold text-primary mb-2">Welcome to DistriHub, {user?.name}</h1>
-        <p className="text-lg text-muted-foreground">Browse our catalog to place new orders and track your deliveries.</p>
+        <h1 className="text-3xl font-display font-bold text-primary mb-2">DistriHub'ga xush kelibsiz, {user?.name}</h1>
+        <p className="text-lg text-muted-foreground">Yangi buyurtmalar berish uchun katalogimizni ko'ring va yetkazib berishlaringizni kuzating.</p>
       </div>
       {/* Generic placeholder for non-admin roles - real apps would have specific KPIs here too */}
       <div className="text-center py-20 text-muted-foreground">
         <Store className="h-16 w-16 mx-auto mb-4 opacity-20" />
-        <h2 className="text-xl font-medium">Your Dashboard is ready</h2>
-        <p>Use the sidebar to navigate to Products and Orders.</p>
+        <h2 className="text-xl font-medium">Boshqaruv panelingiz tayyor</h2>
+        <p>Mahsulotlar va Buyurtmalar bo'limiga o'tish uchun yon paneldan foydalaning.</p>
       </div>
     </div>
   );

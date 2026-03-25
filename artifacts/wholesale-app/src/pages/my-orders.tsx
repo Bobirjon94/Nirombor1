@@ -30,7 +30,7 @@ export default function MyOrders() {
   const cancelMutation = useCancelOrder({
     mutation: {
       onSuccess: () => {
-        toast({ title: "Order cancelled successfully" });
+        toast({ title: "Buyurtma muvaffaqiyatli bekor qilindi" });
         queryClient.invalidateQueries({ queryKey: getListOrdersQueryKey() });
         setIsSheetOpen(false);
       }
@@ -60,8 +60,8 @@ export default function MyOrders() {
     return (
       <div className="flex flex-col items-center justify-center py-20 text-center">
         <Store className="h-16 w-16 text-muted-foreground/20 mb-4" />
-        <h2 className="text-2xl font-bold font-display text-foreground">No Shop Associated</h2>
-        <p className="text-muted-foreground mt-2 max-w-md">Your account is not linked to a shop. Please contact the administrator.</p>
+        <h2 className="text-2xl font-bold font-display text-foreground">Do'kon bog'lanmagan</h2>
+        <p className="text-muted-foreground mt-2 max-w-md">Sizning hisobingiz do'kon bilan bog'lanmagan. Iltimos, administratorga murojaat qiling.</p>
       </div>
     );
   }
@@ -69,17 +69,20 @@ export default function MyOrders() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-3xl font-bold font-display">My Orders</h1>
-        <p className="text-muted-foreground">Track your order history and statuses.</p>
+        <h1 className="text-3xl font-bold font-display">Mening buyurtmalarim</h1>
+        <p className="text-muted-foreground">Buyurtmalar tarixingiz va holatini kuzatib boring.</p>
       </div>
 
       <div className="flex gap-2 pb-2 overflow-x-auto hide-scrollbar">
-        {['all', 'pending', 'approved', 'processing', 'shipped', 'delivered', 'cancelled'].map((status) => (
+        {['barchasi', 'kutilmoqda', 'tasdiqlangan', 'tayyorlanmoqda', 'yo\'lda', 'yetkazilgan', 'bekor qilingan'].map((status) => (
           <Button 
             key={status}
-            variant={statusFilter === (status === 'all' ? undefined : status) ? 'default' : 'outline'}
+            variant={statusFilter === (status === 'barchasi' ? undefined : status === 'kutilmoqda' ? 'pending' : status === 'tasdiqlangan' ? 'approved' : status === 'tayyorlanmoqda' ? 'processing' : status === 'yo\'lda' ? 'shipped' : status === 'yetkazilgan' ? 'delivered' : 'cancelled') ? 'default' : 'outline'}
             className="capitalize rounded-full px-5 shadow-sm"
-            onClick={() => setStatusFilter(status === 'all' ? undefined : status)}
+            onClick={() => {
+              const val = status === 'barchasi' ? undefined : status === 'kutilmoqda' ? 'pending' : status === 'tasdiqlangan' ? 'approved' : status === 'tayyorlanmoqda' ? 'processing' : status === 'yo\'lda' ? 'shipped' : status === 'yetkazilgan' ? 'delivered' : 'cancelled';
+              setStatusFilter(val);
+            }}
           >
             {status}
           </Button>
@@ -93,8 +96,8 @@ export default function MyOrders() {
       ) : orders.length === 0 ? (
         <div className="text-center py-20 bg-card rounded-2xl border border-border border-dashed">
           <ShoppingBag className="h-12 w-12 mx-auto mb-3 text-muted-foreground/30" />
-          <h3 className="text-lg font-medium text-foreground mb-1">No orders found</h3>
-          <p className="text-muted-foreground">You haven't placed any orders matching this status.</p>
+          <h3 className="text-lg font-medium text-foreground mb-1">Buyurtmalar topilmadi</h3>
+          <p className="text-muted-foreground">Ushbu holat bo'yicha sizda buyurtmalar yo'q.</p>
         </div>
       ) : (
         <div className="grid gap-4">
@@ -109,7 +112,7 @@ export default function MyOrders() {
                     <div className="flex items-center gap-2 mb-1">
                       <span className="font-mono font-bold text-lg">{order.orderNumber}</span>
                       <Badge variant="outline" className={`uppercase text-[10px] px-2 py-0 border-none ${getStatusColor(order.status)}`}>
-                        {order.status}
+                        {order.status === 'pending' ? 'Kutilmoqda' : order.status === 'approved' ? 'Tasdiqlangan' : order.status === 'delivered' ? 'Yetkazilgan' : order.status === 'shipped' ? 'Yo\'lda' : order.status === 'processing' ? 'Tayyorlanmoqda' : order.status === 'rejected' ? 'Rad etilgan' : order.status === 'cancelled' ? 'Bekor qilingan' : order.status}
                       </Badge>
                     </div>
                     <p className="text-sm text-muted-foreground">{format(new Date(order.createdAt), 'MMMM dd, yyyy • hh:mm a')}</p>
@@ -118,7 +121,7 @@ export default function MyOrders() {
                 
                 <div className="flex items-center w-full sm:w-auto justify-between sm:justify-end gap-6 sm:gap-8 border-t sm:border-t-0 border-border pt-4 sm:pt-0">
                   <div className="text-left sm:text-right">
-                    <p className="text-xs text-muted-foreground mb-0.5">{order.items?.length || 0} items</p>
+                    <p className="text-xs text-muted-foreground mb-0.5">{order.items?.length || 0} mahsulotlar</p>
                     <p className="font-display font-bold text-xl text-primary">{formatCurrency(order.total)}</p>
                   </div>
                   <ChevronRight className="h-5 w-5 text-muted-foreground group-hover:text-primary transition-colors" />
@@ -132,12 +135,12 @@ export default function MyOrders() {
       <Sheet open={isSheetOpen} onOpenChange={setIsSheetOpen}>
         <SheetContent className="w-full sm:max-w-md overflow-y-auto">
           <SheetHeader className="mb-6">
-            <SheetTitle className="text-2xl font-display">Order Details</SheetTitle>
+            <SheetTitle className="text-2xl font-display">Buyurtma tafsilotlari</SheetTitle>
             {selectedOrder && (
               <div className="flex items-center justify-between mt-2">
                 <span className="font-mono text-muted-foreground">{selectedOrder.orderNumber}</span>
                 <Badge className={`uppercase text-xs ${getStatusColor(selectedOrder.status)}`}>
-                  {selectedOrder.status}
+                  {selectedOrder.status === 'pending' ? 'Kutilmoqda' : selectedOrder.status === 'approved' ? 'Tasdiqlangan' : selectedOrder.status === 'delivered' ? 'Yetkazilgan' : selectedOrder.status === 'shipped' ? 'Yo\'lda' : selectedOrder.status === 'processing' ? 'Tayyorlanmoqda' : selectedOrder.status === 'rejected' ? 'Rad etilgan' : selectedOrder.status === 'cancelled' ? 'Bekor qilingan' : selectedOrder.status}
                 </Badge>
               </div>
             )}
@@ -146,7 +149,7 @@ export default function MyOrders() {
           {selectedOrder && (
             <div className="space-y-8">
               <div>
-                <h4 className="font-semibold text-sm text-muted-foreground uppercase tracking-wider mb-4">Items</h4>
+                <h4 className="font-semibold text-sm text-muted-foreground uppercase tracking-wider mb-4">Mahsulotlar</h4>
                 <div className="space-y-4">
                   {selectedOrder.items?.map((item: any) => (
                     <div key={item.id} className="flex justify-between items-center bg-muted/30 p-3 rounded-xl">
@@ -165,17 +168,17 @@ export default function MyOrders() {
 
               <div className="bg-card border border-border p-4 rounded-xl space-y-2">
                 <div className="flex justify-between text-sm">
-                  <span className="text-muted-foreground">Subtotal</span>
+                  <span className="text-muted-foreground">Jami</span>
                   <span>{formatCurrency(selectedOrder.subtotal)}</span>
                 </div>
                 {selectedOrder.discount > 0 && (
                   <div className="flex justify-between text-sm text-emerald-600">
-                    <span>Discount</span>
+                    <span>Chegirma</span>
                     <span>-{formatCurrency(selectedOrder.discount)}</span>
                   </div>
                 )}
                 <div className="flex justify-between font-bold text-lg pt-2 border-t border-border mt-2">
-                  <span>Total</span>
+                  <span>Jami</span>
                   <span className="text-primary">{formatCurrency(selectedOrder.total)}</span>
                 </div>
               </div>
@@ -188,13 +191,13 @@ export default function MyOrders() {
                   disabled={cancelMutation.isPending}
                 >
                   <XCircle className="h-4 w-4 mr-2" />
-                  {cancelMutation.isPending ? "Cancelling..." : "Cancel Order"}
+                  {cancelMutation.isPending ? "Bekor qilinmoqda..." : "Buyurtmani bekor qilish"}
                 </Button>
               )}
               
               {selectedOrder.rejectionReason && (
                 <div className="p-4 bg-red-50 border border-red-100 rounded-xl">
-                  <h4 className="font-semibold text-red-800 text-sm mb-1">Rejection Reason</h4>
+                  <h4 className="font-semibold text-red-800 text-sm mb-1">Rad etish sababi</h4>
                   <p className="text-sm text-red-600">{selectedOrder.rejectionReason}</p>
                 </div>
               )}

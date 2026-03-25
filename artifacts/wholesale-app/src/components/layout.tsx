@@ -27,24 +27,24 @@ interface NavItem {
 
 const navItems: NavItem[] = [
   // Admin & Generic Dashboards
-  { title: "Dashboard", href: "/", icon: LayoutDashboard, roles: ["admin", "shop", "agent", "delivery"] },
+  { title: "Boshqaruv paneli", href: "/", icon: LayoutDashboard, roles: ["admin", "shop", "agent", "delivery"] },
   
   // Admin specific
-  { title: "Orders", href: "/orders", icon: ShoppingCart, roles: ["admin", "agent"] },
-  { title: "Products", href: "/products", icon: Package, roles: ["admin"] },
-  { title: "Inventory", href: "/inventory", icon: Boxes, roles: ["admin"] },
-  { title: "Shops", href: "/shops", icon: Store, roles: ["admin", "agent"] },
-  { title: "Deliveries", href: "/deliveries", icon: Truck, roles: ["admin"] },
-  { title: "Promotions", href: "/promotions", icon: Tags, roles: ["admin"] },
-  { title: "Users", href: "/users", icon: Users, roles: ["admin"] },
-  { title: "Reports", href: "/reports", icon: BarChart3, roles: ["admin"] },
+  { title: "Buyurtmalar", href: "/orders", icon: ShoppingCart, roles: ["admin", "agent"] },
+  { title: "Mahsulotlar", href: "/products", icon: Package, roles: ["admin"] },
+  { title: "Ombor", href: "/inventory", icon: Boxes, roles: ["admin"] },
+  { title: "Do'konlar", href: "/shops", icon: Store, roles: ["admin", "agent"] },
+  { title: "Yetkazib berish", href: "/deliveries", icon: Truck, roles: ["admin"] },
+  { title: "Aksiyalar", href: "/promotions", icon: Tags, roles: ["admin"] },
+  { title: "Foydalanuvchilar", href: "/users", icon: Users, roles: ["admin"] },
+  { title: "Hisobotlar", href: "/reports", icon: BarChart3, roles: ["admin"] },
   
   // Shop specific
-  { title: "Browse Catalog", href: "/catalog", icon: Package, roles: ["shop"] },
-  { title: "My Orders", href: "/my-orders", icon: ShoppingCart, roles: ["shop"] },
+  { title: "Katalogni ko'rish", href: "/catalog", icon: Package, roles: ["shop"] },
+  { title: "Mening buyurtmalarim", href: "/my-orders", icon: ShoppingCart, roles: ["shop"] },
   
   // Delivery specific
-  { title: "My Routes", href: "/my-routes", icon: Truck, roles: ["delivery"] },
+  { title: "Mening yo'nalishlarim", href: "/my-routes", icon: Truck, roles: ["delivery"] },
 ];
 
 export function Layout({ children }: { children: ReactNode }) {
@@ -63,13 +63,13 @@ export function Layout({ children }: { children: ReactNode }) {
         </div>
         <div>
           <h1 className="font-display font-bold text-xl leading-none">DistriHub</h1>
-          <p className="text-xs text-sidebar-foreground/60 font-medium">Wholesale System</p>
+          <p className="text-xs text-sidebar-foreground/60 font-medium">Ulgurji Tizim</p>
         </div>
       </div>
       
       <div className="flex-1 py-6 px-4 space-y-1 overflow-y-auto">
         <div className="px-2 mb-2 text-xs font-semibold uppercase tracking-wider text-sidebar-foreground/40">
-          Menu
+          Menyu
         </div>
         {filteredNavItems.map((item) => {
           const isActive = location === item.href || (location.startsWith(item.href) && item.href !== '/');
@@ -112,7 +112,7 @@ export function Layout({ children }: { children: ReactNode }) {
           onClick={logout}
         >
           <LogOut className="h-4 w-4 mr-2" />
-          Sign Out
+          Chiqish
         </Button>
       </div>
     </div>

@@ -30,7 +30,7 @@ export default function ShopCatalog() {
   const createOrderMutation = useCreateOrder({
     mutation: {
       onSuccess: () => {
-        toast({ title: "Order placed successfully!" });
+        toast({ title: "Buyurtma muvaffaqiyatli amalga oshirildi!" });
         setCart([]);
         setIsCartOpen(false);
       }
@@ -45,7 +45,7 @@ export default function ShopCatalog() {
       }
       return [...prev, { product, quantity: 1 }];
     });
-    toast({ title: `Added ${product.name} to cart`, duration: 2000 });
+    toast({ title: `${product.name} savatga qo'shildi`, duration: 2000 });
   };
 
   const updateQuantity = (productId: number, delta: number) => {
@@ -68,7 +68,7 @@ export default function ShopCatalog() {
 
   const handleCheckout = () => {
     if (!user?.shopId) {
-      toast({ title: "Error", description: "You are not associated with a shop.", variant: "destructive" });
+      toast({ title: "Xato", description: "Siz do'kon bilan bog'lanmagansiz.", variant: "destructive" });
       return;
     }
     createOrderMutation.mutate({
@@ -84,15 +84,15 @@ export default function ShopCatalog() {
       {/* Header & Cart trigger */}
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 sticky top-0 bg-background/80 backdrop-blur-md z-10 py-2 -mx-4 px-4 sm:mx-0 sm:px-0">
         <div>
-          <h1 className="text-3xl font-bold font-display text-primary">Wholesale Catalog</h1>
-          <p className="text-muted-foreground">Order products for your store at wholesale rates.</p>
+          <h1 className="text-3xl font-bold font-display text-primary">Ulgurji katalog</h1>
+          <p className="text-muted-foreground">Do'koningiz uchun mahsulotlarni ulgurji narxlarda buyurtma qiling.</p>
         </div>
         
         <div className="flex items-center gap-4 w-full sm:w-auto">
           <div className="relative flex-1 sm:w-64">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
             <Input 
-              placeholder="Search catalog..." 
+              placeholder="Qidirish..." 
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               className="pl-9 bg-card border-none shadow-sm rounded-xl"
@@ -103,7 +103,7 @@ export default function ShopCatalog() {
             <SheetTrigger asChild>
               <Button className="relative rounded-xl bg-card text-foreground hover:bg-muted border border-border shadow-sm">
                 <ShoppingCart className="h-5 w-5 mr-2" />
-                Cart
+                Savat
                 {cart.length > 0 && (
                   <span className="absolute -top-2 -right-2 bg-primary text-primary-foreground text-xs font-bold w-5 h-5 flex items-center justify-center rounded-full animate-in zoom-in">
                     {cart.length}
@@ -114,7 +114,7 @@ export default function ShopCatalog() {
             <SheetContent className="w-full sm:max-w-md flex flex-col">
               <SheetHeader>
                 <SheetTitle className="flex items-center">
-                  <ShoppingCart className="mr-2 h-5 w-5" /> Your Cart
+                  <ShoppingCart className="mr-2 h-5 w-5" /> Sizning savatingiz
                 </SheetTitle>
               </SheetHeader>
               
@@ -122,8 +122,8 @@ export default function ShopCatalog() {
                 {cart.length === 0 ? (
                   <div className="text-center text-muted-foreground py-10">
                     <Package className="h-12 w-12 mx-auto mb-3 opacity-20" />
-                    <p>Your cart is empty.</p>
-                    <Button variant="link" onClick={() => setIsCartOpen(false)} className="mt-2">Continue shopping</Button>
+                    <p>Savatingiz bo'sh.</p>
+                    <Button variant="link" onClick={() => setIsCartOpen(false)} className="mt-2">Xaridni davom ettirish</Button>
                   </div>
                 ) : (
                   cart.map((item) => (
@@ -154,7 +154,7 @@ export default function ShopCatalog() {
               {cart.length > 0 && (
                 <div className="border-t border-border pt-4 mt-auto">
                   <div className="flex justify-between items-center mb-4">
-                    <span className="font-semibold text-muted-foreground">Subtotal</span>
+                    <span className="font-semibold text-muted-foreground">Jami</span>
                     <span className="text-xl font-bold font-display">${cartTotal.toFixed(2)}</span>
                   </div>
                   <Button 
@@ -162,7 +162,7 @@ export default function ShopCatalog() {
                     onClick={handleCheckout}
                     disabled={createOrderMutation.isPending}
                   >
-                    {createOrderMutation.isPending ? "Processing..." : "Place Order"}
+                    {createOrderMutation.isPending ? "Bajarilmoqda..." : "Buyurtma berish"}
                   </Button>
                 </div>
               )}
@@ -181,7 +181,7 @@ export default function ShopCatalog() {
       ) : products.length === 0 ? (
         <div className="text-center py-20 bg-card rounded-2xl border border-border border-dashed">
           <Search className="h-12 w-12 mx-auto text-muted-foreground/30 mb-3" />
-          <p className="text-muted-foreground">No products found matching your search.</p>
+          <p className="text-muted-foreground">Qidiruvingiz bo'yicha mahsulot topilmadi.</p>
         </div>
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
@@ -190,7 +190,7 @@ export default function ShopCatalog() {
               <div className="h-48 bg-muted/20 relative flex items-center justify-center p-6 group-hover:bg-muted/30 transition-colors">
                 {product.stockQuantity <= 0 && (
                   <div className="absolute inset-0 bg-background/60 backdrop-blur-[2px] z-10 flex items-center justify-center">
-                    <Badge variant="destructive" className="text-sm px-3 py-1">Out of Stock</Badge>
+                    <Badge variant="destructive" className="text-sm px-3 py-1">Zaxirada yo'q</Badge>
                   </div>
                 )}
                 {product.imageUrl ? (
@@ -206,11 +206,11 @@ export default function ShopCatalog() {
                 
                 <div className="flex items-end justify-between mt-auto pt-4 border-t border-border/50">
                   <div>
-                    <p className="text-xs text-muted-foreground line-through decoration-muted-foreground/50">Retail: ${product.unitPrice.toFixed(2)}</p>
+                    <p className="text-xs text-muted-foreground line-through decoration-muted-foreground/50">Chakana: ${product.unitPrice.toFixed(2)}</p>
                     <p className="text-2xl font-display font-bold text-primary">${product.wholesalePrice.toFixed(2)}</p>
                   </div>
                   <div className="text-right">
-                    <p className="text-xs text-muted-foreground mb-1">Stock: {product.stockQuantity}</p>
+                    <p className="text-xs text-muted-foreground mb-1">Zaxira: {product.stockQuantity}</p>
                   </div>
                 </div>
               </CardContent>
@@ -220,7 +220,7 @@ export default function ShopCatalog() {
                   disabled={product.stockQuantity <= 0}
                   onClick={() => addToCart(product)}
                 >
-                  <Plus className="h-4 w-4 mr-2" /> Add to Cart
+                  <Plus className="h-4 w-4 mr-2" /> Savatga qo'shish
                 </Button>
               </CardFooter>
             </Card>
