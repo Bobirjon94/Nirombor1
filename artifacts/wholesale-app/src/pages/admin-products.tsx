@@ -86,11 +86,17 @@ function CsvImportDialog({ onImported }: { onImported: () => void }) {
         body: JSON.stringify({ rows }),
       });
       const data = await res.json();
-      setResult(data);
+      if (!res.ok) {
+        setError(data?.message || `Server xatosi (${res.status}). Tizimga kirganingizni tekshiring.`);
+        setStatus("preview");
+        return;
+      }
+      const safeResult = { created: data.created ?? 0, skipped: data.skipped ?? 0, errors: data.errors ?? [] };
+      setResult(safeResult);
       setStatus("done");
-      if (data.created > 0) {
+      if (safeResult.created > 0) {
         onImported();
-        toast({ title: `${data.created} ta mahsulot qo'shildi`, description: data.skipped > 0 ? `${data.skipped} ta o'tkazib yuborildi` : undefined });
+        toast({ title: `${safeResult.created} ta mahsulot qo'shildi`, description: safeResult.skipped > 0 ? `${safeResult.skipped} ta o'tkazib yuborildi` : undefined });
       }
     } catch {
       setError("Server xatosi. Qayta urinib ko'ring.");
