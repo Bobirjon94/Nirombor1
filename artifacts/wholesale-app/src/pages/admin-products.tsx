@@ -8,13 +8,70 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Search, Plus, Package, Edit, Trash2, Printer, Upload, Download, FileSpreadsheet, CheckCircle2, AlertCircle, ChevronLeft, ChevronRight } from "lucide-react";
+import { Search, Plus, Package, Edit, Trash2, Printer, Upload, Download, FileSpreadsheet, CheckCircle2, AlertCircle, ChevronLeft, ChevronRight, Pencil, Check, X as XIcon } from "lucide-react";
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter
 } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
+
+const RATE_KEY = "usd_rate";
+const DEFAULT_RATE = 12700;
+
+function useExchangeRate() {
+  const [rate, setRateState] = useState<number>(() => {
+    const saved = localStorage.getItem(RATE_KEY);
+    return saved ? parseFloat(saved) : DEFAULT_RATE;
+  });
+  function setRate(val: number) {
+    setRateState(val);
+    localStorage.setItem(RATE_KEY, String(val));
+  }
+  return { rate, setRate };
+}
+
+function ExchangeRateEditor({ rate, setRate }: { rate: number; setRate: (r: number) => void }) {
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState(String(rate));
+
+  function save() {
+    const val = parseFloat(draft);
+    if (!isNaN(val) && val > 0) { setRate(val); }
+    setEditing(false);
+  }
+  function cancel() { setDraft(String(rate)); setEditing(false); }
+
+  if (editing) {
+    return (
+      <div className="flex items-center gap-1.5 bg-blue-50 border border-blue-200 rounded-lg px-3 py-1.5">
+        <span className="text-xs font-medium text-blue-700 whitespace-nowrap">1 $ =</span>
+        <Input
+          autoFocus
+          type="number"
+          value={draft}
+          onChange={e => setDraft(e.target.value)}
+          onKeyDown={e => { if (e.key === "Enter") save(); if (e.key === "Escape") cancel(); }}
+          className="h-7 w-28 text-sm border-blue-300 focus:border-blue-500 px-2"
+        />
+        <span className="text-xs font-medium text-blue-700">so'm</span>
+        <button onClick={save} className="text-green-600 hover:text-green-700 p-0.5"><Check className="h-4 w-4" /></button>
+        <button onClick={cancel} className="text-red-500 hover:text-red-600 p-0.5"><XIcon className="h-4 w-4" /></button>
+      </div>
+    );
+  }
+  return (
+    <button
+      onClick={() => { setDraft(String(rate)); setEditing(true); }}
+      className="flex items-center gap-1.5 bg-blue-50 hover:bg-blue-100 border border-blue-200 rounded-lg px-3 py-1.5 transition-colors group"
+      title="USD kursini o'zgartirish"
+    >
+      <span className="text-sm font-bold text-blue-700">$</span>
+      <span className="text-xs text-blue-600">1 = {rate.toLocaleString()} so'm</span>
+      <Pencil className="h-3 w-3 text-blue-400 group-hover:text-blue-600 ml-0.5" />
+    </button>
+  );
+}
 
 // ---- CSV parse helper ----
 function parseCsv(text: string): string[][] {
@@ -346,19 +403,6 @@ function printBarcodeLabel(product: {
   setTimeout(() => { win.print(); }, 400);
 }
 
-function formatPrice(price: number, currency: string) {
-  if (currency === "USD") {
-    return `$${Number(price).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-  }
-  return `${Number(price).toLocaleString()} so'm`;
-}
-
-function CurrencyBadge({ currency }: { currency: string }) {
-  if (currency === "USD") {
-    return <span className="ml-1 text-xs font-bold text-blue-600 bg-blue-50 border border-blue-200 rounded px-1">$</span>;
-  }
-  return <span className="ml-1 text-xs text-muted-foreground bg-muted rounded px-1">so'm</span>;
-}
 
 export default function AdminProducts() {
   const [search, setSearch] = useState("");
@@ -366,6 +410,7 @@ export default function AdminProducts() {
   const [editProduct, setEditProduct] = useState<any>(null);
   const [deleteProduct, setDeleteProduct] = useState<any>(null);
   const [isDeleting, setIsDeleting] = useState(false);
+  const { rate, setRate } = useExchangeRate();
   const [page, setPage] = useState(1);
   const PAGE_SIZE = 100;
   const queryClient = useQueryClient();
@@ -414,7 +459,8 @@ export default function AdminProducts() {
           <p className="text-muted-foreground">Mahsulot katalogingiz va narxlaringizni boshqaring.</p>
         </div>
 
-        <div className="flex items-center gap-3 w-full sm:w-auto">
+        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 w-full sm:w-auto">
+          <ExchangeRateEditor rate={rate} setRate={setRate} />
           <div className="relative flex-1 sm:w-64">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
             <Input
@@ -470,12 +516,50 @@ export default function AdminProducts() {
                       <div className="font-medium text-primary">{product.brandName}</div>
                       <div className="font-mono text-xs text-muted-foreground">{product.sku}</div>
                     </td>
-                    <td className="px-6 py-4">
-                      <div className="flex items-center gap-1">
-                        {formatPrice(product.unitPrice, product.currency)} / {product.unit}
-                        <CurrencyBadge currency={product.currency} />
-                      </div>
-                      <div className="text-emerald-600 font-medium">{formatPrice(product.wholesalePrice, product.currency)}</div>
+                    <td className="px-6 py-4 min-w-[160px]">
+                      {product.currency === "USD" ? (
+                        <>
+                          <div className="flex items-baseline gap-1">
+                            <span className="font-semibold text-blue-700">
+                              ${Number(product.unitPrice).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                            </span>
+                            <span className="text-xs text-muted-foreground">/ {product.unit}</span>
+                          </div>
+                          <div className="text-xs text-muted-foreground">
+                            ≈ {Math.round(Number(product.unitPrice) * rate).toLocaleString()} so'm
+                          </div>
+                          <div className="mt-0.5 flex items-baseline gap-1">
+                            <span className="text-sm font-medium text-emerald-600">
+                              ${Number(product.wholesalePrice).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                            </span>
+                            <span className="text-xs text-muted-foreground">ulgurji</span>
+                          </div>
+                          <div className="text-xs text-muted-foreground">
+                            ≈ {Math.round(Number(product.wholesalePrice) * rate).toLocaleString()} so'm
+                          </div>
+                        </>
+                      ) : (
+                        <>
+                          <div className="flex items-baseline gap-1">
+                            <span className="font-semibold text-foreground">
+                              {Number(product.unitPrice).toLocaleString()} so'm
+                            </span>
+                            <span className="text-xs text-muted-foreground">/ {product.unit}</span>
+                          </div>
+                          <div className="text-xs text-muted-foreground">
+                            ≈ ${(Number(product.unitPrice) / rate).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                          </div>
+                          <div className="mt-0.5 flex items-baseline gap-1">
+                            <span className="text-sm font-medium text-emerald-600">
+                              {Number(product.wholesalePrice).toLocaleString()} so'm
+                            </span>
+                            <span className="text-xs text-muted-foreground">ulgurji</span>
+                          </div>
+                          <div className="text-xs text-muted-foreground">
+                            ≈ ${(Number(product.wholesalePrice) / rate).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                          </div>
+                        </>
+                      )}
                     </td>
                     <td className="px-6 py-4">
                       {(product.packSize ?? 1) > 1 ? (
