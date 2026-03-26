@@ -24,10 +24,10 @@ function parseCsv(text: string): string[][] {
 }
 
 function downloadTemplate() {
-  const headers = "nom,sku,brend,kategoriya,birlik,quti_olchami,chakana_narx,ulgurji_narx";
-  const example1 = "Coca Cola 0.5L,4607034573421,Coca-Cola,Ichimliklar,shisha,24,5000,4000";
-  const example2 = "Shakar 1kg,,Uzbek Sugar,Oziq-ovqat,kg,1,8000,7000";
-  const example3 = "Choy Piala,,,Ichimliklar,dona,12,3000,2500";
+  const headers = "nom,sku,brend,kategoriya,birlik,quti_olchami,chakana_narx,ulgurji_narx,valyuta";
+  const example1 = "Coca Cola 0.5L,4607034573421,Coca-Cola,Ichimliklar,shisha,24,5000,4000,UZS";
+  const example2 = "Shakar 1kg,,Uzbek Sugar,Oziq-ovqat,kg,1,8000,7000,UZS";
+  const example3 = "Motor Oil 5W-40,,,Moylash,litr,1,8.50,7.00,USD";
   const csv = [headers, example1, example2, example3].join("\n");
   const blob = new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8;" });
   const url = URL.createObjectURL(blob);
@@ -68,6 +68,7 @@ function CsvImportDialog({ onImported }: { onImported: () => void }) {
           packSize: parseInt(r[5]) || 1,
           unitPrice: parseFloat(r[6]) || 0,
           wholesalePrice: parseFloat(r[7]) || 0,
+          currency: (r[8] || "UZS").trim().toUpperCase() === "USD" ? "USD" : "UZS",
         }));
         setRows(parsed);
         setStatus("preview");
@@ -178,6 +179,7 @@ function CsvImportDialog({ onImported }: { onImported: () => void }) {
                     <th className="px-3 py-2 text-left">Birlik</th>
                     <th className="px-3 py-2 text-right">Chakana</th>
                     <th className="px-3 py-2 text-right">Ulgurji</th>
+                    <th className="px-3 py-2 text-center">Valyuta</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y">
@@ -190,6 +192,11 @@ function CsvImportDialog({ onImported }: { onImported: () => void }) {
                       <td className="px-3 py-1.5">{r.unit}</td>
                       <td className="px-3 py-1.5 text-right">{r.unitPrice.toLocaleString()}</td>
                       <td className="px-3 py-1.5 text-right">{r.wholesalePrice.toLocaleString()}</td>
+                      <td className="px-3 py-1.5 text-center">
+                        {r.currency === "USD"
+                          ? <span className="text-blue-600 font-bold">$ USD</span>
+                          : <span className="text-muted-foreground">so'm</span>}
+                      </td>
                     </tr>
                   ))}
                 </tbody>
@@ -279,8 +286,11 @@ function printBarcodeLabel(product: {
   const packInfo = (product.packSize ?? 1) > 1
     ? `<div class="pack">${product.packSize} ${product.unit}/quti</div>`
     : "";
+  const priceLabel = product.currency === "USD"
+    ? `$${Number(product.wholesalePrice).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+    : `${Number(product.wholesalePrice).toLocaleString()} so'm`;
   const priceInfo = product.wholesalePrice
-    ? `<div class="price">${Number(product.wholesalePrice).toLocaleString()} so'm</div>`
+    ? `<div class="price">${priceLabel}</div>`
     : "";
 
   const html = `<!DOCTYPE html>
@@ -334,6 +344,20 @@ function printBarcodeLabel(product: {
   win.document.close();
   win.focus();
   setTimeout(() => { win.print(); }, 400);
+}
+
+function formatPrice(price: number, currency: string) {
+  if (currency === "USD") {
+    return `$${Number(price).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  }
+  return `${Number(price).toLocaleString()} so'm`;
+}
+
+function CurrencyBadge({ currency }: { currency: string }) {
+  if (currency === "USD") {
+    return <span className="ml-1 text-xs font-bold text-blue-600 bg-blue-50 border border-blue-200 rounded px-1">$</span>;
+  }
+  return <span className="ml-1 text-xs text-muted-foreground bg-muted rounded px-1">so'm</span>;
 }
 
 export default function AdminProducts() {
@@ -447,8 +471,11 @@ export default function AdminProducts() {
                       <div className="font-mono text-xs text-muted-foreground">{product.sku}</div>
                     </td>
                     <td className="px-6 py-4">
-                      <div>{Number(product.unitPrice).toLocaleString()} so'm / {product.unit}</div>
-                      <div className="text-emerald-600 font-medium">{Number(product.wholesalePrice).toLocaleString()} so'm</div>
+                      <div className="flex items-center gap-1">
+                        {formatPrice(product.unitPrice, product.currency)} / {product.unit}
+                        <CurrencyBadge currency={product.currency} />
+                      </div>
+                      <div className="text-emerald-600 font-medium">{formatPrice(product.wholesalePrice, product.currency)}</div>
                     </td>
                     <td className="px-6 py-4">
                       {(product.packSize ?? 1) > 1 ? (
@@ -597,6 +624,7 @@ function EditProductDialog({
   const [packSize, setPackSize] = useState(String(product.packSize || "1"));
   const [category, setCategory] = useState(product.category || "");
   const [isActive, setIsActive] = useState(product.isActive ?? true);
+  const [currency, setCurrency] = useState(product.currency || "UZS");
   const [isSaving, setIsSaving] = useState(false);
 
   async function handleSubmit(e: React.FormEvent) {
@@ -610,7 +638,7 @@ function EditProductDialog({
         body: JSON.stringify({
           name, sku, brandId: parseInt(brandId), unitPrice: parseFloat(unitPrice),
           wholesalePrice: parseFloat(wholesalePrice), unit, packSize: parseInt(packSize) || 1,
-          category, isActive, minStockLevel: product.minStockLevel ?? 10,
+          category, isActive, minStockLevel: product.minStockLevel ?? 10, currency,
         }),
       });
       if (res.ok) {
@@ -661,7 +689,7 @@ function EditProductDialog({
               <Input value={category} onChange={(e) => setCategory(e.target.value)} placeholder="Ixtiyoriy" />
             </div>
           </div>
-          <div className="grid grid-cols-3 gap-4">
+          <div className="grid grid-cols-4 gap-3">
             <div className="space-y-2">
               <Label>Chakana narx</Label>
               <Input type="number" step="0.01" required value={unitPrice} onChange={(e) => setUnitPrice(e.target.value)} />
@@ -669,6 +697,16 @@ function EditProductDialog({
             <div className="space-y-2">
               <Label>Ulgurji narx</Label>
               <Input type="number" step="0.01" required value={wholesalePrice} onChange={(e) => setWholesalePrice(e.target.value)} />
+            </div>
+            <div className="space-y-2">
+              <Label>Valyuta</Label>
+              <Select value={currency} onValueChange={setCurrency}>
+                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="UZS">so'm</SelectItem>
+                  <SelectItem value="USD">$ USD</SelectItem>
+                </SelectContent>
+              </Select>
             </div>
             <div className="space-y-2">
               <Label>Birlik</Label>
@@ -722,6 +760,7 @@ function CreateProductDialog({
   const [wholesalePrice, setWholesalePrice] = useState("");
   const [unit, setUnit] = useState("dona");
   const [packSize, setPackSize] = useState("1");
+  const [currency, setCurrency] = useState("UZS");
 
   const createMutation = useCreateProduct({
     mutation: {
@@ -729,7 +768,7 @@ function CreateProductDialog({
         toast({ title: "Mahsulot muvaffaqiyatli yaratildi!" });
         queryClient.invalidateQueries({ queryKey: getListProductsQueryKey() });
         onOpenChange(false);
-        setName(""); setSku(""); setUnitPrice(""); setWholesalePrice(""); setPackSize("1");
+        setName(""); setSku(""); setUnitPrice(""); setWholesalePrice(""); setPackSize("1"); setCurrency("UZS");
       },
       onError: (err: any) => {
         toast({ title: "Xato", description: err.message, variant: "destructive" });
@@ -750,6 +789,7 @@ function CreateProductDialog({
         isActive: true,
         minStockLevel: 10,
         packSize: parseInt(packSize) || 1,
+        currency,
       } as any,
     });
   };
@@ -791,7 +831,7 @@ function CreateProductDialog({
             </Select>
           </div>
 
-          <div className="grid grid-cols-3 gap-4">
+          <div className="grid grid-cols-4 gap-3">
             <div className="space-y-2">
               <Label>Chakana narx</Label>
               <Input type="number" step="0.01" required value={unitPrice} onChange={(e) => setUnitPrice(e.target.value)} />
@@ -799,6 +839,16 @@ function CreateProductDialog({
             <div className="space-y-2">
               <Label>Ulgurji narx</Label>
               <Input type="number" step="0.01" required value={wholesalePrice} onChange={(e) => setWholesalePrice(e.target.value)} />
+            </div>
+            <div className="space-y-2">
+              <Label>Valyuta</Label>
+              <Select value={currency} onValueChange={setCurrency}>
+                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="UZS">so'm</SelectItem>
+                  <SelectItem value="USD">$ USD</SelectItem>
+                </SelectContent>
+              </Select>
             </div>
             <div className="space-y-2">
               <Label>Birlik</Label>
