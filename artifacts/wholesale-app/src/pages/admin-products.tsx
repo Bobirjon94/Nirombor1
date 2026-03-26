@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useRef } from "react";
 import JsBarcode from "jsbarcode";
 import { useListProducts, useCreateProduct, useListBrands } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -7,13 +7,233 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Search, Plus, Package, Edit, Trash2, Printer } from "lucide-react";
+import { Search, Plus, Package, Edit, Trash2, Printer, Upload, Download, FileSpreadsheet, CheckCircle2, AlertCircle } from "lucide-react";
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter
 } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
+
+// ---- CSV parse helper ----
+function parseCsv(text: string): string[][] {
+  return text.trim().split("\n").map(line =>
+    line.split(",").map(cell => cell.trim().replace(/^"|"$/g, "").trim())
+  );
+}
+
+function downloadTemplate() {
+  const headers = "nom,sku,brend,kategoriya,birlik,quti_olchami,chakana_narx,ulgurji_narx";
+  const example1 = "Coca Cola 0.5L,4607034573421,Coca-Cola,Ichimliklar,shisha,24,5000,4000";
+  const example2 = "Shakar 1kg,,Uzbek Sugar,Oziq-ovqat,kg,1,8000,7000";
+  const example3 = "Choy Piala,,,Ichimliklar,dona,12,3000,2500";
+  const csv = [headers, example1, example2, example3].join("\n");
+  const blob = new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8;" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = "mahsulotlar_shablon.csv";
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+function CsvImportDialog({ onImported }: { onImported: () => void }) {
+  const [open, setOpen] = useState(false);
+  const [rows, setRows] = useState<any[]>([]);
+  const [status, setStatus] = useState<"idle" | "preview" | "importing" | "done">("idle");
+  const [result, setResult] = useState<{ created: number; skipped: number; errors: { row: number; message: string }[] } | null>(null);
+  const [error, setError] = useState("");
+  const fileRef = useRef<HTMLInputElement>(null);
+  const { toast } = useToast();
+
+  function handleFile(e: React.ChangeEvent<HTMLInputElement>) {
+    setError("");
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      try {
+        const text = ev.target?.result as string;
+        const lines = parseCsv(text);
+        if (lines.length < 2) { setError("Fayl bo'sh yoki noto'g'ri format"); return; }
+        const header = lines[0];
+        const parsed = lines.slice(1).filter(r => r.some(c => c)).map(r => ({
+          name: r[0] || "",
+          sku: r[1] || "",
+          brand: r[2] || "",
+          category: r[3] || "",
+          unit: r[4] || "dona",
+          packSize: parseInt(r[5]) || 1,
+          unitPrice: parseFloat(r[6]) || 0,
+          wholesalePrice: parseFloat(r[7]) || 0,
+        }));
+        setRows(parsed);
+        setStatus("preview");
+      } catch {
+        setError("CSV faylni o'qishda xato yuz berdi");
+      }
+    };
+    reader.readAsText(file, "UTF-8");
+  }
+
+  async function handleImport() {
+    setStatus("importing");
+    const token = localStorage.getItem("auth_token");
+    try {
+      const res = await fetch("/api/products/import", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ rows }),
+      });
+      const data = await res.json();
+      setResult(data);
+      setStatus("done");
+      if (data.created > 0) {
+        onImported();
+        toast({ title: `${data.created} ta mahsulot qo'shildi`, description: data.skipped > 0 ? `${data.skipped} ta o'tkazib yuborildi` : undefined });
+      }
+    } catch {
+      setError("Server xatosi. Qayta urinib ko'ring.");
+      setStatus("preview");
+    }
+  }
+
+  function handleClose(v: boolean) {
+    if (!v) {
+      setRows([]); setStatus("idle"); setResult(null); setError("");
+      if (fileRef.current) fileRef.current.value = "";
+    }
+    setOpen(v);
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={handleClose}>
+      <DialogTrigger asChild>
+        <Button variant="outline" className="gap-2">
+          <Upload className="h-4 w-4" />
+          CSV yuklash
+        </Button>
+      </DialogTrigger>
+      <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2">
+            <FileSpreadsheet className="h-5 w-5 text-primary" />
+            Ommaviy mahsulot yuklash (CSV)
+          </DialogTitle>
+        </DialogHeader>
+
+        {status === "idle" && (
+          <div className="space-y-4">
+            <div className="rounded-lg bg-muted/50 p-4 text-sm space-y-2">
+              <p className="font-medium">Qanday ishlaydi:</p>
+              <ol className="list-decimal list-inside space-y-1 text-muted-foreground">
+                <li>Quyidagi shablonni yuklab oling (Excel yoki Google Sheets bilan oching)</li>
+                <li>Mahsulotlaringizni to'ldiring (SKU bo'sh bo'lsa avtomatik yaratiladi)</li>
+                <li>CSV formatida saqlang va bu yerga yuklang</li>
+              </ol>
+            </div>
+            <Button variant="outline" className="w-full gap-2" onClick={downloadTemplate}>
+              <Download className="h-4 w-4" />
+              Shablon yuklab olish (CSV)
+            </Button>
+            <div className="border-2 border-dashed border-border rounded-lg p-8 text-center">
+              <Upload className="h-8 w-8 mx-auto mb-2 text-muted-foreground" />
+              <p className="text-sm text-muted-foreground mb-3">CSV faylni tanlang</p>
+              <input ref={fileRef} type="file" accept=".csv,text/csv" onChange={handleFile} className="hidden" id="csv-upload" />
+              <Button variant="outline" onClick={() => fileRef.current?.click()}>Fayl tanlash</Button>
+            </div>
+            {error && <p className="text-sm text-destructive">{error}</p>}
+          </div>
+        )}
+
+        {status === "preview" && (
+          <div className="space-y-4">
+            <div className="flex items-center justify-between">
+              <p className="text-sm font-medium">{rows.length} ta mahsulot topildi — ko'rib chiqing:</p>
+              <Button variant="ghost" size="sm" onClick={() => { setStatus("idle"); setRows([]); if (fileRef.current) fileRef.current.value = ""; }}>
+                Boshqasini yuklash
+              </Button>
+            </div>
+            <div className="rounded-lg border overflow-x-auto max-h-64">
+              <table className="w-full text-xs">
+                <thead className="bg-muted/50 sticky top-0">
+                  <tr>
+                    <th className="px-3 py-2 text-left">#</th>
+                    <th className="px-3 py-2 text-left">Nom</th>
+                    <th className="px-3 py-2 text-left">Brend</th>
+                    <th className="px-3 py-2 text-left">SKU</th>
+                    <th className="px-3 py-2 text-left">Birlik</th>
+                    <th className="px-3 py-2 text-right">Chakana</th>
+                    <th className="px-3 py-2 text-right">Ulgurji</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y">
+                  {rows.slice(0, 50).map((r, i) => (
+                    <tr key={i} className={!r.name || !r.brand ? "bg-red-50 dark:bg-red-950/20" : ""}>
+                      <td className="px-3 py-1.5 text-muted-foreground">{i + 1}</td>
+                      <td className="px-3 py-1.5 font-medium">{r.name || <span className="text-destructive">bo'sh!</span>}</td>
+                      <td className="px-3 py-1.5">{r.brand || <span className="text-destructive">bo'sh!</span>}</td>
+                      <td className="px-3 py-1.5 text-muted-foreground">{r.sku || <span className="text-amber-500">avtomatik</span>}</td>
+                      <td className="px-3 py-1.5">{r.unit}</td>
+                      <td className="px-3 py-1.5 text-right">{r.unitPrice.toLocaleString()}</td>
+                      <td className="px-3 py-1.5 text-right">{r.wholesalePrice.toLocaleString()}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            {rows.length > 50 && <p className="text-xs text-muted-foreground text-center">... va yana {rows.length - 50} ta</p>}
+            {error && <p className="text-sm text-destructive">{error}</p>}
+            <DialogFooter>
+              <Button variant="outline" onClick={() => handleClose(false)}>Bekor qilish</Button>
+              <Button onClick={handleImport} className="gap-2">
+                <Upload className="h-4 w-4" />
+                {rows.length} ta mahsulot yuklash
+              </Button>
+            </DialogFooter>
+          </div>
+        )}
+
+        {status === "importing" && (
+          <div className="py-12 text-center space-y-3">
+            <div className="h-12 w-12 border-4 border-primary border-t-transparent rounded-full animate-spin mx-auto" />
+            <p className="text-muted-foreground">Yuklanmoqda... iltimos kuting</p>
+          </div>
+        )}
+
+        {status === "done" && result && (
+          <div className="space-y-4 py-2">
+            <div className="grid grid-cols-2 gap-3">
+              <div className="rounded-lg bg-green-50 dark:bg-green-950/20 border border-green-200 dark:border-green-800 p-4 text-center">
+                <CheckCircle2 className="h-8 w-8 text-green-600 mx-auto mb-1" />
+                <p className="text-2xl font-bold text-green-700">{result.created}</p>
+                <p className="text-sm text-green-600">Qo'shildi</p>
+              </div>
+              <div className="rounded-lg bg-amber-50 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-800 p-4 text-center">
+                <AlertCircle className="h-8 w-8 text-amber-600 mx-auto mb-1" />
+                <p className="text-2xl font-bold text-amber-700">{result.skipped}</p>
+                <p className="text-sm text-amber-600">O'tkazib yuborildi (mavjud SKU)</p>
+              </div>
+            </div>
+            {result.errors.length > 0 && (
+              <div className="rounded-lg border border-destructive/30 bg-destructive/5 p-3">
+                <p className="text-sm font-medium text-destructive mb-2">{result.errors.length} ta xato:</p>
+                <ul className="text-xs space-y-1 text-muted-foreground">
+                  {result.errors.slice(0, 5).map((e, i) => (
+                    <li key={i}>{e.row}-qator: {e.message}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
+            <DialogFooter>
+              <Button onClick={() => handleClose(false)}>Yopish</Button>
+            </DialogFooter>
+          </div>
+        )}
+      </DialogContent>
+    </Dialog>
+  );
+}
 
 function printBarcodeLabel(product: {
   name: string;
@@ -106,11 +326,16 @@ function printBarcodeLabel(product: {
 export default function AdminProducts() {
   const [search, setSearch] = useState("");
   const [isCreateOpen, setIsCreateOpen] = useState(false);
+  const queryClient = useQueryClient();
 
   const { data: productsData, isLoading } = useListProducts({ search });
   const { data: brands } = useListBrands();
 
   const products = (productsData as any)?.products ?? [];
+
+  function handleImported() {
+    queryClient.invalidateQueries({ queryKey: getListProductsQueryKey() });
+  }
 
   return (
     <div className="space-y-6">
@@ -130,6 +355,7 @@ export default function AdminProducts() {
               className="pl-9 bg-card border-none shadow-sm"
             />
           </div>
+          <CsvImportDialog onImported={handleImported} />
           <CreateProductDialog
             brands={brands as any[] ?? []}
             open={isCreateOpen}

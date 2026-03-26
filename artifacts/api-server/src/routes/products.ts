@@ -59,6 +59,95 @@ router.get("/products", requireAuth, async (req, res): Promise<void> => {
   res.json({ products: mapped, total: Number(totalResult.count), page: pageNum, limit: limitNum });
 });
 
+// Bulk CSV import — MUST be before /:id wildcard
+router.post("/products/import", requireRole("admin"), async (req, res): Promise<void> => {
+  const { rows } = req.body as {
+    rows: Array<{
+      name: string;
+      sku?: string;
+      brand: string;
+      category?: string;
+      unit?: string;
+      packSize?: number;
+      unitPrice: number;
+      wholesalePrice: number;
+    }>;
+  };
+
+  if (!Array.isArray(rows) || rows.length === 0) {
+    res.status(400).json({ message: "Rows array is required" });
+    return;
+  }
+
+  const results = { created: 0, skipped: 0, errors: [] as { row: number; message: string }[] };
+
+  // Cache brands to avoid repeated queries
+  const brandCache: Record<string, number> = {};
+  const allBrands = await db.select({ id: brandsTable.id, name: brandsTable.name }).from(brandsTable);
+  allBrands.forEach(b => { brandCache[b.name.toLowerCase()] = b.id; });
+
+  // Cache existing SKUs
+  const existingSkus = new Set<string>();
+  const allSkus = await db.select({ sku: productsTable.sku }).from(productsTable);
+  allSkus.forEach(p => existingSkus.add(p.sku));
+
+  for (let i = 0; i < rows.length; i++) {
+    const row = rows[i];
+    try {
+      if (!row.name || !row.brand || !row.unitPrice || !row.wholesalePrice) {
+        results.errors.push({ row: i + 1, message: `${i + 1}-qatorda majburiy maydonlar yo'q (nom, brend, narx)` });
+        continue;
+      }
+
+      // Resolve or create brand
+      const brandKey = row.brand.trim().toLowerCase();
+      let brandId = brandCache[brandKey];
+      if (!brandId) {
+        const [newBrand] = await db.insert(brandsTable).values({ name: row.brand.trim() }).returning({ id: brandsTable.id });
+        brandId = newBrand.id;
+        brandCache[brandKey] = brandId;
+      }
+
+      // Auto-generate SKU if not provided
+      let sku = (row.sku || "").trim();
+      if (!sku) {
+        const prefix = row.brand.trim().toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 4);
+        let counter = 1;
+        do {
+          sku = `${prefix}-${String(counter).padStart(4, "0")}`;
+          counter++;
+        } while (existingSkus.has(sku));
+      }
+
+      if (existingSkus.has(sku)) {
+        results.skipped++;
+        continue;
+      }
+
+      const [product] = await db.insert(productsTable).values({
+        name: row.name.trim(),
+        sku,
+        brandId,
+        category: row.category?.trim() || null,
+        unit: row.unit?.trim() || "dona",
+        packSize: row.packSize ?? 1,
+        unitPrice: String(row.unitPrice),
+        wholesalePrice: String(row.wholesalePrice),
+        isActive: true,
+        minStockLevel: 10,
+      }).returning({ id: productsTable.id });
+
+      await db.insert(inventoryTable).values({ productId: product.id, quantity: 0 });
+      existingSkus.add(sku);
+      results.created++;
+    } catch (err: any) {
+      results.errors.push({ row: i + 1, message: err.message || "Noma'lum xato" });
+    }
+  }
+
+  res.json(results);
+});
+
 // SKU lookup — MUST be before /:id wildcard
 router.get("/products/by-sku/:sku", requireAuth, async (req, res): Promise<void> => {
   const sku = Array.isArray(req.params.sku) ? req.params.sku[0] : req.params.sku;
