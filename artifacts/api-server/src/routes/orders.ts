@@ -17,6 +17,7 @@ async function getOrderWithItems(orderId: number) {
     productId: orderItemsTable.productId,
     productName: productsTable.name,
     sku: productsTable.sku,
+    currency: productsTable.currency,
     quantity: orderItemsTable.quantity,
     unitPrice: orderItemsTable.unitPrice,
     totalPrice: orderItemsTable.totalPrice,
@@ -45,7 +46,14 @@ router.get("/orders", requireAuth, async (req, res): Promise<void> => {
   const limitNum = parseInt(limit, 10);
   const offset = (pageNum - 1) * limitNum;
 
-  let query = db.select({
+  const conditions: any[] = [];
+  if (status) conditions.push(eq(ordersTable.status, status as any));
+  if (shopId) conditions.push(eq(ordersTable.shopId, parseInt(shopId, 10)));
+  if (agentId) conditions.push(eq(ordersTable.agentId, parseInt(agentId, 10)));
+  if (from) conditions.push(gte(ordersTable.createdAt, new Date(from)));
+  if (to) conditions.push(lte(ordersTable.createdAt, new Date(to)));
+
+  const baseSelect = db.select({
     id: ordersTable.id,
     orderNumber: ordersTable.orderNumber,
     shopId: ordersTable.shopId,
@@ -65,14 +73,15 @@ router.get("/orders", requireAuth, async (req, res): Promise<void> => {
   }).from(ordersTable)
     .leftJoin(shopsTable, eq(ordersTable.shopId, shopsTable.id))
     .leftJoin(usersTable, eq(ordersTable.agentId, usersTable.id))
-    .orderBy(sql`${ordersTable.createdAt} DESC`)
-    .limit(limitNum).offset(offset);
+    .orderBy(sql`${ordersTable.createdAt} DESC`);
 
-  // For shop role, only show their shop's orders
-  const currentShopId = shopId ? parseInt(shopId, 10) : undefined;
+  const orders = conditions.length > 0
+    ? await baseSelect.where(and(...conditions)).limit(limitNum).offset(offset)
+    : await baseSelect.limit(limitNum).offset(offset);
 
-  const orders = await query;
-  const [totalResult] = await db.select({ count: count() }).from(ordersTable);
+  const [totalResult] = conditions.length > 0
+    ? await db.select({ count: count() }).from(ordersTable).where(and(...conditions))
+    : await db.select({ count: count() }).from(ordersTable);
 
   const ordersWithItems = await Promise.all(
     orders.map(async order => {
@@ -81,6 +90,7 @@ router.get("/orders", requireAuth, async (req, res): Promise<void> => {
         productId: orderItemsTable.productId,
         productName: productsTable.name,
         sku: productsTable.sku,
+        currency: productsTable.currency,
         quantity: orderItemsTable.quantity,
         unitPrice: orderItemsTable.unitPrice,
         totalPrice: orderItemsTable.totalPrice,
@@ -255,6 +265,68 @@ router.post("/orders/:id/reject", requireRole("admin"), async (req, res): Promis
     res.status(404).json({ message: "Order not found" });
     return;
   }
+
+  const result = await getOrderWithItems(id);
+  res.json(result);
+});
+
+router.put("/orders/:id", requireAuth, async (req, res): Promise<void> => {
+  const raw = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
+  const id = parseInt(raw, 10);
+  const { items, notes, discount } = req.body;
+
+  const [existingOrder] = await db.select().from(ordersTable).where(eq(ordersTable.id, id));
+  if (!existingOrder) {
+    res.status(404).json({ message: "Buyurtma topilmadi" });
+    return;
+  }
+  if (existingOrder.status !== "pending") {
+    res.status(400).json({ message: "Faqat kutilayotgan buyurtmalarni tahrirlash mumkin" });
+    return;
+  }
+
+  let subtotal = 0;
+  const enrichedItems: { productId: number; quantity: number; unitPrice: number; totalPrice: number }[] = [];
+
+  if (items && items.length > 0) {
+    for (const item of items) {
+      const [product] = await db.select().from(productsTable).where(eq(productsTable.id, item.productId));
+      if (!product) {
+        res.status(400).json({ message: `Mahsulot ${item.productId} topilmadi` });
+        return;
+      }
+      const unitPrice = item.unitPrice !== undefined ? item.unitPrice : parseFloat(String(product.wholesalePrice));
+      const totalPrice = unitPrice * item.quantity;
+      subtotal += totalPrice;
+      enrichedItems.push({ productId: item.productId, quantity: item.quantity, unitPrice, totalPrice });
+    }
+
+    await db.delete(orderItemsTable).where(eq(orderItemsTable.orderId, id));
+    for (const item of enrichedItems) {
+      await db.insert(orderItemsTable).values({
+        orderId: id,
+        productId: item.productId,
+        quantity: item.quantity,
+        unitPrice: String(item.unitPrice),
+        totalPrice: String(item.totalPrice),
+      });
+    }
+  } else {
+    const existingItems = await db.select().from(orderItemsTable).where(eq(orderItemsTable.orderId, id));
+    for (const item of existingItems) {
+      subtotal += parseFloat(String(item.totalPrice));
+    }
+  }
+
+  const discountVal = discount !== undefined ? parseFloat(String(discount)) : parseFloat(String(existingOrder.discount));
+  const total = subtotal - discountVal;
+
+  await db.update(ordersTable).set({
+    subtotal: String(subtotal),
+    discount: String(discountVal),
+    total: String(total),
+    notes: notes !== undefined ? notes : existingOrder.notes,
+  }).where(eq(ordersTable.id, id));
 
   const result = await getOrderWithItems(id);
   res.json(result);
