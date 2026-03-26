@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { useListDeliveries, useUpdateDeliveryStatus } from "@workspace/api-client-react";
 import { getListDeliveriesQueryKey } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -6,27 +7,107 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/lib/auth-context";
 import { useToast } from "@/hooks/use-toast";
-import { MapPin, Navigation, CheckCircle2, AlertCircle, Package } from "lucide-react";
+import { MapPin, Navigation, CheckCircle2, AlertCircle, Package, Map, ChevronDown, ChevronUp, ExternalLink } from "lucide-react";
 import { format } from "date-fns";
+
+function buildOsmEmbedUrl(lat: number, lng: number) {
+  const delta = 0.006;
+  const minLon = (lng - delta).toFixed(6);
+  const maxLon = (lng + delta).toFixed(6);
+  const minLat = (lat - delta).toFixed(6);
+  const maxLat = (lat + delta).toFixed(6);
+  return `https://www.openstreetmap.org/export/embed.html?bbox=${minLon},${minLat},${maxLon},${maxLat}&layer=mapnik&marker=${lat},${lng}`;
+}
+
+function DeliveryMap({ lat, lng, shopName, address }: {
+  lat: number | null;
+  lng: number | null;
+  shopName: string;
+  address: string;
+}) {
+  const [open, setOpen] = useState(true);
+
+  const googleMapsUrl = lat && lng
+    ? `https://maps.google.com/?q=${lat},${lng}`
+    : `https://maps.google.com/?q=${encodeURIComponent(shopName + " " + address)}`;
+
+  const yandexUrl = lat && lng
+    ? `https://yandex.com/maps/?pt=${lng},${lat}&z=16&l=map`
+    : `https://yandex.com/maps/?text=${encodeURIComponent(shopName + " " + address)}`;
+
+  return (
+    <div className="mt-4 rounded-xl border border-border overflow-hidden bg-muted/30">
+      <button
+        onClick={() => setOpen(o => !o)}
+        className="w-full flex items-center justify-between px-4 py-2.5 hover:bg-muted/50 transition-colors"
+      >
+        <div className="flex items-center gap-2 text-sm font-medium">
+          <Map className="h-4 w-4 text-primary" />
+          <span>Yetkazish manzili xaritasi</span>
+        </div>
+        {open ? <ChevronUp className="h-4 w-4 text-muted-foreground" /> : <ChevronDown className="h-4 w-4 text-muted-foreground" />}
+      </button>
+
+      {open && (
+        <div>
+          {lat && lng ? (
+            <iframe
+              title={`Xarita: ${shopName}`}
+              src={buildOsmEmbedUrl(lat, lng)}
+              width="100%"
+              height="260"
+              style={{ border: 0, display: "block" }}
+              loading="lazy"
+              allowFullScreen
+            />
+          ) : (
+            <div className="flex items-center justify-center h-32 text-muted-foreground text-sm bg-muted/20">
+              <div className="text-center">
+                <MapPin className="h-8 w-8 mx-auto mb-2 opacity-30" />
+                <p>GPS koordinatalar mavjud emas</p>
+                <p className="text-xs mt-1">{address}</p>
+              </div>
+            </div>
+          )}
+
+          <div className="flex gap-2 p-3 bg-card border-t border-border">
+            <a
+              href={googleMapsUrl}
+              target="_blank"
+              rel="noreferrer"
+              className="flex-1 flex items-center justify-center gap-1.5 bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium py-2 px-3 rounded-lg transition-colors"
+            >
+              <ExternalLink className="h-3.5 w-3.5" />
+              Google Maps
+            </a>
+            <a
+              href={yandexUrl}
+              target="_blank"
+              rel="noreferrer"
+              className="flex-1 flex items-center justify-center gap-1.5 bg-red-500 hover:bg-red-600 text-white text-sm font-medium py-2 px-3 rounded-lg transition-colors"
+            >
+              <ExternalLink className="h-3.5 w-3.5" />
+              Yandex Maps
+            </a>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
 
 export default function MyDeliveries() {
   const { user } = useAuth();
-  
-  const { data: deliveriesData, isLoading } = useListDeliveries({ 
-    driverId: user?.id,
-    status: "assigned" // We'll fetch all relevant, or just active ones
-  }, { query: { enabled: !!user?.id } });
-  
-  // Actually let's fetch without status filter so they see history too
-  const { data: allDeliveriesData } = useListDeliveries({ 
-    driverId: user?.id 
-  }, { query: { enabled: !!user?.id } });
 
-  const deliveries = allDeliveriesData?.deliveries || [];
-  
-  // Group deliveries
-  const activeDeliveries = deliveries.filter(d => d.status === 'assigned' || d.status === 'in_transit');
-  const pastDeliveries = deliveries.filter(d => d.status === 'delivered' || d.status === 'failed');
+  const { data: allDeliveriesData, isLoading } = useListDeliveries(
+    { driverId: user?.id },
+    { query: { enabled: !!user?.id } }
+  );
+
+  const deliveries = (allDeliveriesData as any)?.deliveries || allDeliveriesData || [];
+
+  const activeDeliveries = deliveries.filter((d: any) => d.status === "assigned" || d.status === "in_transit");
+  const pastDeliveries = deliveries.filter((d: any) => d.status === "delivered" || d.status === "failed");
 
   const queryClient = useQueryClient();
   const { toast } = useToast();
@@ -36,15 +117,15 @@ export default function MyDeliveries() {
       onSuccess: () => {
         toast({ title: "Yetkazib berish holati yangilandi" });
         queryClient.invalidateQueries({ queryKey: getListDeliveriesQueryKey() });
-      }
-    }
+      },
+    },
   });
 
   const handleUpdateStatus = (id: number, status: any) => {
     updateStatusMutation.mutate({ id, data: { status } });
   };
 
-  if (!user || user.role !== 'delivery') return null;
+  if (!user || user.role !== "delivery") return null;
 
   return (
     <div className="space-y-8">
@@ -58,67 +139,85 @@ export default function MyDeliveries() {
           <Navigation className="h-5 w-5 text-primary" /> Faol yetkazib berishlar
           <Badge className="ml-2 bg-primary/20 text-primary hover:bg-primary/20">{activeDeliveries.length}</Badge>
         </h2>
-        
+
         {isLoading ? (
           <p className="text-muted-foreground">Yo'nalishlar yuklanmoqda...</p>
         ) : activeDeliveries.length === 0 ? (
-          <Card className="border-none shadow-sm bg-card border border-dashed text-center py-12">
+          <Card className="border-none shadow-sm border border-dashed text-center py-12">
             <Package className="h-10 w-10 mx-auto mb-3 opacity-20" />
             <p className="text-muted-foreground">Hozirda sizga tayinlangan faol yetkazib berishlar yo'q.</p>
           </Card>
         ) : (
-          <div className="grid gap-4">
-            {activeDeliveries.map(delivery => (
-              <Card key={delivery.id} className={`border-none shadow-md shadow-black/5 overflow-hidden relative ${delivery.status === 'in_transit' ? 'ring-2 ring-primary ring-offset-2' : ''}`}>
-                <div className={`absolute top-0 left-0 w-1 h-full ${delivery.status === 'in_transit' ? 'bg-primary' : 'bg-blue-400'}`} />
-                <div className="p-6">
+          <div className="grid gap-5">
+            {activeDeliveries.map((delivery: any) => (
+              <Card
+                key={delivery.id}
+                className={`border-none shadow-md shadow-black/5 overflow-hidden relative ${delivery.status === "in_transit" ? "ring-2 ring-primary ring-offset-2" : ""}`}
+              >
+                <div className={`absolute top-0 left-0 w-1 h-full ${delivery.status === "in_transit" ? "bg-primary" : "bg-blue-400"}`} />
+
+                <div className="p-5">
                   <div className="flex flex-col sm:flex-row justify-between gap-4">
-                    <div className="space-y-3">
-                      <div className="flex items-center gap-3">
-                        <Badge variant="outline" className={`uppercase ${delivery.status === 'in_transit' ? 'bg-amber-100 text-amber-700 border-amber-200' : 'bg-blue-100 text-blue-700 border-blue-200'}`}>
-                          {delivery.status === 'assigned' ? 'Belgilangan' : delivery.status === 'in_transit' ? 'Yo\'lda' : delivery.status}
+                    <div className="space-y-2 flex-1">
+                      <div className="flex items-center gap-3 flex-wrap">
+                        <Badge
+                          variant="outline"
+                          className={`uppercase text-xs ${delivery.status === "in_transit" ? "bg-amber-100 text-amber-700 border-amber-200" : "bg-blue-100 text-blue-700 border-blue-200"}`}
+                        >
+                          {delivery.status === "assigned" ? "Belgilangan" : delivery.status === "in_transit" ? "Yo'lda" : delivery.status}
                         </Badge>
-                        <span className="font-mono text-sm font-semibold text-muted-foreground">Buyurtma #{delivery.orderNumber}</span>
+                        <span className="font-mono text-sm font-semibold text-muted-foreground">
+                          Buyurtma #{delivery.orderNumber}
+                        </span>
                       </div>
-                      
+
                       <div>
                         <h3 className="text-xl font-bold">{delivery.shopName}</h3>
-                        <div className="flex items-start gap-2 mt-2 text-muted-foreground">
+                        <div className="flex items-start gap-2 mt-1 text-muted-foreground">
                           <MapPin className="h-4 w-4 shrink-0 mt-0.5" />
-                          <span className="text-sm leading-tight">{delivery.shopAddress}</span>
+                          <span className="text-sm leading-tight">{delivery.shopAddress || "Manzil ko'rsatilmagan"}</span>
                         </div>
-                        {(delivery as any).shopLatitude && (delivery as any).shopLongitude && (
-                          <a
-                            href={`https://maps.google.com/?q=${(delivery as any).shopLatitude},${(delivery as any).shopLongitude}`}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="mt-2 inline-flex items-center gap-1.5 bg-primary/10 text-primary text-sm font-semibold px-3 py-1.5 rounded-lg hover:bg-primary/20 transition-colors"
-                          >
-                            <MapPin className="h-4 w-4" /> Google Maps'da ochish
-                          </a>
-                        )}
                       </div>
                     </div>
-                    
-                    <div className="flex flex-col gap-2 min-w-[150px]">
-                      {delivery.status === 'assigned' && (
-                        <Button className="w-full bg-blue-600 hover:bg-blue-700 text-white" onClick={() => handleUpdateStatus(delivery.id, 'in_transit')}>
+
+                    <div className="flex flex-col gap-2 min-w-[160px]">
+                      {delivery.status === "assigned" && (
+                        <Button
+                          className="w-full bg-blue-600 hover:bg-blue-700 text-white"
+                          onClick={() => handleUpdateStatus(delivery.id, "in_transit")}
+                          disabled={updateStatusMutation.isPending}
+                        >
                           <Navigation className="h-4 w-4 mr-2" /> Yetkazishni boshlash
                         </Button>
                       )}
-                      
-                      {delivery.status === 'in_transit' && (
+                      {delivery.status === "in_transit" && (
                         <>
-                          <Button className="w-full bg-emerald-600 hover:bg-emerald-700 text-white" onClick={() => handleUpdateStatus(delivery.id, 'delivered')}>
-                            <CheckCircle2 className="h-4 w-4 mr-2" /> Yetkazildi deb belgilash
+                          <Button
+                            className="w-full bg-emerald-600 hover:bg-emerald-700 text-white"
+                            onClick={() => handleUpdateStatus(delivery.id, "delivered")}
+                            disabled={updateStatusMutation.isPending}
+                          >
+                            <CheckCircle2 className="h-4 w-4 mr-2" /> Yetkazildi
                           </Button>
-                          <Button variant="outline" className="w-full text-red-600 border-red-200 hover:bg-red-50" onClick={() => handleUpdateStatus(delivery.id, 'failed')}>
-                            <AlertCircle className="h-4 w-4 mr-2" /> Muammo haqida xabar berish
+                          <Button
+                            variant="outline"
+                            className="w-full text-red-600 border-red-200 hover:bg-red-50"
+                            onClick={() => handleUpdateStatus(delivery.id, "failed")}
+                            disabled={updateStatusMutation.isPending}
+                          >
+                            <AlertCircle className="h-4 w-4 mr-2" /> Muammo
                           </Button>
                         </>
                       )}
                     </div>
                   </div>
+
+                  <DeliveryMap
+                    lat={delivery.shopLatitude ?? null}
+                    lng={delivery.shopLongitude ?? null}
+                    shopName={delivery.shopName}
+                    address={delivery.shopAddress || ""}
+                  />
                 </div>
               </Card>
             ))}
@@ -126,7 +225,7 @@ export default function MyDeliveries() {
         )}
       </div>
 
-      <div className="pt-6">
+      <div className="pt-4">
         <h2 className="text-xl font-bold mb-4 text-muted-foreground">O'tgan yetkazib berishlar</h2>
         <div className="bg-card border border-border rounded-xl overflow-hidden shadow-sm">
           <table className="w-full text-sm text-left">
@@ -144,16 +243,21 @@ export default function MyDeliveries() {
                   <td colSpan={4} className="px-4 py-6 text-center text-muted-foreground">O'tgan yetkazib berishlar yo'q.</td>
                 </tr>
               ) : (
-                pastDeliveries.map(d => (
-                  <tr key={d.id}>
+                pastDeliveries.map((d: any) => (
+                  <tr key={d.id} className="hover:bg-muted/20">
                     <td className="px-4 py-3 font-mono text-xs">{d.orderNumber}</td>
                     <td className="px-4 py-3 font-medium">{d.shopName}</td>
                     <td className="px-4 py-3">
-                      <Badge variant="outline" className={`text-[10px] uppercase px-1.5 py-0 ${d.status === 'delivered' ? 'text-emerald-600 border-emerald-200' : 'text-red-600 border-red-200'}`}>
-                        {d.status === 'delivered' ? 'Yetkazilgan' : d.status === 'failed' ? 'Muvaffaqiyatsiz' : d.status}
+                      <Badge
+                        variant="outline"
+                        className={`text-[10px] uppercase px-1.5 py-0 ${d.status === "delivered" ? "text-emerald-600 border-emerald-200" : "text-red-600 border-red-200"}`}
+                      >
+                        {d.status === "delivered" ? "Yetkazilgan" : d.status === "failed" ? "Muvaffaqiyatsiz" : d.status}
                       </Badge>
                     </td>
-                    <td className="px-4 py-3 text-right text-muted-foreground">{format(new Date(d.updatedAt), 'MMM dd, HH:mm')}</td>
+                    <td className="px-4 py-3 text-right text-muted-foreground text-xs">
+                      {format(new Date(d.updatedAt), "MMM dd, HH:mm")}
+                    </td>
                   </tr>
                 ))
               )}
