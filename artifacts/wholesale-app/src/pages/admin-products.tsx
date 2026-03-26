@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Search, Plus, Package, Edit, Trash2, Printer, Upload, Download, FileSpreadsheet, CheckCircle2, AlertCircle } from "lucide-react";
+import { Search, Plus, Package, Edit, Trash2, Printer, Upload, Download, FileSpreadsheet, CheckCircle2, AlertCircle, ChevronLeft, ChevronRight } from "lucide-react";
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter
 } from "@/components/ui/dialog";
@@ -342,13 +342,17 @@ export default function AdminProducts() {
   const [editProduct, setEditProduct] = useState<any>(null);
   const [deleteProduct, setDeleteProduct] = useState<any>(null);
   const [isDeleting, setIsDeleting] = useState(false);
+  const [page, setPage] = useState(1);
+  const PAGE_SIZE = 100;
   const queryClient = useQueryClient();
   const { toast } = useToast();
 
-  const { data: productsData, isLoading } = useListProducts({ search });
+  const { data: productsData, isLoading } = useListProducts({ search, page: String(page), limit: String(PAGE_SIZE) } as any);
   const { data: brands } = useListBrands();
 
   const products = (productsData as any)?.products ?? [];
+  const total = (productsData as any)?.total ?? 0;
+  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
 
   function handleImported() {
     queryClient.invalidateQueries({ queryKey: getListProductsQueryKey() });
@@ -392,7 +396,7 @@ export default function AdminProducts() {
             <Input
               placeholder="Qidirish..."
               value={search}
-              onChange={(e) => setSearch(e.target.value)}
+              onChange={(e) => { setSearch(e.target.value); setPage(1); }}
               className="pl-9 bg-card border-none shadow-sm"
             />
           </div>
@@ -500,6 +504,40 @@ export default function AdminProducts() {
           </table>
         </div>
       </Card>
+
+      {/* Pagination */}
+      {totalPages > 1 && (
+        <div className="flex items-center justify-between px-1">
+          <p className="text-sm text-muted-foreground">
+            Jami <span className="font-semibold text-foreground">{total}</span> mahsulot —{" "}
+            {(page - 1) * PAGE_SIZE + 1}–{Math.min(page * PAGE_SIZE, total)} ko'rsatilmoqda
+          </p>
+          <div className="flex items-center gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setPage(p => Math.max(1, p - 1))}
+              disabled={page === 1}
+              className="gap-1"
+            >
+              <ChevronLeft className="h-4 w-4" /> Oldingi
+            </Button>
+            <span className="text-sm font-medium px-2">{page} / {totalPages}</span>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setPage(p => Math.min(totalPages, p + 1))}
+              disabled={page === totalPages}
+              className="gap-1"
+            >
+              Keyingi <ChevronRight className="h-4 w-4" />
+            </Button>
+          </div>
+        </div>
+      )}
+      {total > 0 && totalPages === 1 && (
+        <p className="text-sm text-muted-foreground px-1">Jami <span className="font-semibold text-foreground">{total}</span> mahsulot</p>
+      )}
 
       {/* Edit Dialog */}
       {editProduct && (
