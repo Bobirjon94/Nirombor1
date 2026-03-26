@@ -1,5 +1,6 @@
 import { useState, useRef } from "react";
 import JsBarcode from "jsbarcode";
+import { useAuth } from "@/lib/auth-context";
 import { useListProducts, useCreateProduct, useListBrands } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { getListProductsQueryKey } from "@workspace/api-client-react";
@@ -45,6 +46,7 @@ function CsvImportDialog({ onImported }: { onImported: () => void }) {
   const [error, setError] = useState("");
   const fileRef = useRef<HTMLInputElement>(null);
   const { toast } = useToast();
+  const { logout } = useAuth();
 
   function handleFile(e: React.ChangeEvent<HTMLInputElement>) {
     setError("");
@@ -87,7 +89,12 @@ function CsvImportDialog({ onImported }: { onImported: () => void }) {
       });
       const data = await res.json();
       if (!res.ok) {
-        setError(data?.message || `Server xatosi (${res.status}). Tizimga kirganingizni tekshiring.`);
+        if (res.status === 401) {
+          toast({ title: "Sessiya tugagan", description: "Qayta tizimga kirasiz...", variant: "destructive" });
+          setTimeout(() => logout(), 1200);
+          return;
+        }
+        setError(data?.message || `Server xatosi (${res.status}). Qayta urinib ko'ring.`);
         setStatus("preview");
         return;
       }
