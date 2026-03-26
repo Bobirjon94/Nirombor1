@@ -1,6 +1,6 @@
 import { Router, type IRouter } from "express";
 import { eq, and, like, count, sql } from "drizzle-orm";
-import { db, productsTable, brandsTable, inventoryTable } from "@workspace/db";
+import { db, productsTable, brandsTable, inventoryTable, stockMovementsTable, orderItemsTable } from "@workspace/db";
 import { requireAuth, requireRole } from "../middlewares/auth";
 
 const router: IRouter = Router();
@@ -279,8 +279,22 @@ router.delete("/products/:id", requireRole("admin"), async (req, res): Promise<v
   const raw = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
   const id = parseInt(raw, 10);
 
+  // Block if product is referenced in any orders
+  const [orderRef] = await db.select({ c: count() }).from(orderItemsTable).where(eq(orderItemsTable.productId, id));
+  if (Number(orderRef.c) > 0) {
+    res.status(409).json({ message: "Bu mahsulot buyurtmalarda ishlatilgan. O'chirib bo'lmaydi — Nofaol qilib qo'yishingiz mumkin." });
+    return;
+  }
+
+  // Delete stock movements first, then inventory, then product
+  const [inv] = await db.select({ id: inventoryTable.id }).from(inventoryTable).where(eq(inventoryTable.productId, id));
+  if (inv) {
+    await db.delete(stockMovementsTable).where(eq(stockMovementsTable.productId, id));
+    await db.delete(inventoryTable).where(eq(inventoryTable.productId, id));
+  }
+
   await db.delete(productsTable).where(eq(productsTable.id, id));
-  res.json({ success: true, message: "Product deleted" });
+  res.json({ success: true, message: "Mahsulot o'chirildi" });
 });
 
 export default router;

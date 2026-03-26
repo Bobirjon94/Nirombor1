@@ -339,7 +339,11 @@ function printBarcodeLabel(product: {
 export default function AdminProducts() {
   const [search, setSearch] = useState("");
   const [isCreateOpen, setIsCreateOpen] = useState(false);
+  const [editProduct, setEditProduct] = useState<any>(null);
+  const [deleteProduct, setDeleteProduct] = useState<any>(null);
+  const [isDeleting, setIsDeleting] = useState(false);
   const queryClient = useQueryClient();
+  const { toast } = useToast();
 
   const { data: productsData, isLoading } = useListProducts({ search });
   const { data: brands } = useListBrands();
@@ -348,6 +352,30 @@ export default function AdminProducts() {
 
   function handleImported() {
     queryClient.invalidateQueries({ queryKey: getListProductsQueryKey() });
+  }
+
+  async function handleDelete() {
+    if (!deleteProduct) return;
+    setIsDeleting(true);
+    const token = localStorage.getItem("auth_token");
+    try {
+      const res = await fetch(`/api/products/${deleteProduct.id}`, {
+        method: "DELETE",
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (res.ok) {
+        toast({ title: `"${deleteProduct.name}" o'chirildi` });
+        queryClient.invalidateQueries({ queryKey: getListProductsQueryKey() });
+        setDeleteProduct(null);
+      } else {
+        const data = await res.json();
+        toast({ title: "Xato", description: data.message, variant: "destructive" });
+      }
+    } catch {
+      toast({ title: "Server xatosi", variant: "destructive" });
+    } finally {
+      setIsDeleting(false);
+    }
   }
 
   return (
@@ -457,10 +485,10 @@ export default function AdminProducts() {
                         >
                           <Printer className="h-4 w-4" />
                         </Button>
-                        <Button variant="ghost" size="icon" className="h-8 w-8 text-primary hover:bg-primary/10">
+                        <Button variant="ghost" size="icon" className="h-8 w-8 text-primary hover:bg-primary/10" onClick={() => setEditProduct(product)}>
                           <Edit className="h-4 w-4" />
                         </Button>
-                        <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive hover:bg-destructive/10">
+                        <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive hover:bg-destructive/10" onClick={() => setDeleteProduct(product)}>
                           <Trash2 className="h-4 w-4" />
                         </Button>
                       </div>
@@ -472,7 +500,168 @@ export default function AdminProducts() {
           </table>
         </div>
       </Card>
+
+      {/* Edit Dialog */}
+      {editProduct && (
+        <EditProductDialog
+          product={editProduct}
+          brands={(brands as any[]) ?? []}
+          onClose={() => setEditProduct(null)}
+          onSaved={() => {
+            queryClient.invalidateQueries({ queryKey: getListProductsQueryKey() });
+            setEditProduct(null);
+          }}
+        />
+      )}
+
+      {/* Delete Confirm Dialog */}
+      <Dialog open={!!deleteProduct} onOpenChange={(v) => { if (!v) setDeleteProduct(null); }}>
+        <DialogContent className="max-w-sm">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-destructive">
+              <Trash2 className="h-5 w-5" /> Mahsulotni o'chirish
+            </DialogTitle>
+          </DialogHeader>
+          <p className="text-sm text-muted-foreground py-2">
+            <span className="font-semibold text-foreground">"{deleteProduct?.name}"</span> mahsulotini o'chirishni tasdiqlaysizmi?
+            Bu amalni qaytarib bo'lmaydi.
+          </p>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setDeleteProduct(null)} disabled={isDeleting}>Bekor qilish</Button>
+            <Button variant="destructive" onClick={handleDelete} disabled={isDeleting}>
+              {isDeleting ? "O'chirilmoqda..." : "O'chirish"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
+  );
+}
+
+function EditProductDialog({
+  product,
+  brands,
+  onClose,
+  onSaved,
+}: {
+  product: any;
+  brands: any[];
+  onClose: () => void;
+  onSaved: () => void;
+}) {
+  const { toast } = useToast();
+  const [name, setName] = useState(product.name || "");
+  const [sku, setSku] = useState(product.sku || "");
+  const [brandId, setBrandId] = useState(String(product.brandId || ""));
+  const [unitPrice, setUnitPrice] = useState(String(product.unitPrice || ""));
+  const [wholesalePrice, setWholesalePrice] = useState(String(product.wholesalePrice || ""));
+  const [unit, setUnit] = useState(product.unit || "dona");
+  const [packSize, setPackSize] = useState(String(product.packSize || "1"));
+  const [category, setCategory] = useState(product.category || "");
+  const [isActive, setIsActive] = useState(product.isActive ?? true);
+  const [isSaving, setIsSaving] = useState(false);
+
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setIsSaving(true);
+    const token = localStorage.getItem("auth_token");
+    try {
+      const res = await fetch(`/api/products/${product.id}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+        body: JSON.stringify({
+          name, sku, brandId: parseInt(brandId), unitPrice: parseFloat(unitPrice),
+          wholesalePrice: parseFloat(wholesalePrice), unit, packSize: parseInt(packSize) || 1,
+          category, isActive, minStockLevel: product.minStockLevel ?? 10,
+        }),
+      });
+      if (res.ok) {
+        toast({ title: "Mahsulot yangilandi!" });
+        onSaved();
+      } else {
+        const data = await res.json();
+        toast({ title: "Xato", description: data.message, variant: "destructive" });
+      }
+    } catch {
+      toast({ title: "Server xatosi", variant: "destructive" });
+    } finally {
+      setIsSaving(false);
+    }
+  }
+
+  return (
+    <Dialog open={true} onOpenChange={(v) => { if (!v) onClose(); }}>
+      <DialogContent className="sm:max-w-[520px]">
+        <DialogHeader>
+          <DialogTitle>Mahsulotni tahrirlash</DialogTitle>
+        </DialogHeader>
+        <form onSubmit={handleSubmit} className="space-y-4 py-2">
+          <div className="grid grid-cols-2 gap-4">
+            <div className="space-y-2">
+              <Label>Mahsulot nomi</Label>
+              <Input required value={name} onChange={(e) => setName(e.target.value)} />
+            </div>
+            <div className="space-y-2">
+              <Label>SKU</Label>
+              <Input required value={sku} onChange={(e) => setSku(e.target.value)} />
+            </div>
+          </div>
+          <div className="grid grid-cols-2 gap-4">
+            <div className="space-y-2">
+              <Label>Brend</Label>
+              <Select value={brandId} onValueChange={setBrandId}>
+                <SelectTrigger><SelectValue placeholder="Brend tanlang" /></SelectTrigger>
+                <SelectContent>
+                  {brands.map((b) => (
+                    <SelectItem key={b.id} value={b.id.toString()}>{b.name}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-2">
+              <Label>Kategoriya</Label>
+              <Input value={category} onChange={(e) => setCategory(e.target.value)} placeholder="Ixtiyoriy" />
+            </div>
+          </div>
+          <div className="grid grid-cols-3 gap-4">
+            <div className="space-y-2">
+              <Label>Chakana narx</Label>
+              <Input type="number" step="0.01" required value={unitPrice} onChange={(e) => setUnitPrice(e.target.value)} />
+            </div>
+            <div className="space-y-2">
+              <Label>Ulgurji narx</Label>
+              <Input type="number" step="0.01" required value={wholesalePrice} onChange={(e) => setWholesalePrice(e.target.value)} />
+            </div>
+            <div className="space-y-2">
+              <Label>Birlik</Label>
+              <Input required value={unit} onChange={(e) => setUnit(e.target.value)} placeholder="dona, kg..." />
+            </div>
+          </div>
+          <div className="grid grid-cols-2 gap-4">
+            <div className="space-y-2">
+              <Label>Quti o'lchami</Label>
+              <Input type="number" min="1" value={packSize} onChange={(e) => setPackSize(e.target.value)} />
+            </div>
+            <div className="space-y-2">
+              <Label>Holat</Label>
+              <Select value={isActive ? "active" : "inactive"} onValueChange={(v) => setIsActive(v === "active")}>
+                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="active">Faol</SelectItem>
+                  <SelectItem value="inactive">Nofaol</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+          <DialogFooter className="pt-2">
+            <Button type="button" variant="outline" onClick={onClose}>Bekor qilish</Button>
+            <Button type="submit" disabled={isSaving}>
+              {isSaving ? "Saqlanmoqda..." : "Saqlash"}
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
   );
 }
 
