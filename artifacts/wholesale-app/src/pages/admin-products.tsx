@@ -671,14 +671,21 @@ export default function AdminProducts() {
               <Trash2 className="h-5 w-5" /> Mahsulotni o'chirish
             </DialogTitle>
           </DialogHeader>
-          <p className="text-sm text-muted-foreground py-2">
-            <span className="font-semibold text-foreground">"{deleteProduct?.name}"</span> mahsulotini o'chirishni tasdiqlaysizmi?
-            Bu amalni qaytarib bo'lmaydi.
-          </p>
+          <div className="space-y-3 py-2">
+            <p className="text-sm text-muted-foreground">
+              <span className="font-semibold text-foreground">"{deleteProduct?.name}"</span> mahsulotini o'chirishni tasdiqlaysizmi?
+            </p>
+            <div className="bg-destructive/10 border border-destructive/20 rounded-lg p-3 text-xs text-destructive space-y-1">
+              <p className="font-semibold">⚠️ Ogohlantirish:</p>
+              <p>• Mahsulot barcha buyurtmalardan olib tashlanadi</p>
+              <p>• Ombordagi qoldiq o'chiriladi</p>
+              <p>• Bu amalni qaytarib bo'lmaydi</p>
+            </div>
+          </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setDeleteProduct(null)} disabled={isDeleting}>Bekor qilish</Button>
             <Button variant="destructive" onClick={handleDelete} disabled={isDeleting}>
-              {isDeleting ? "O'chirilmoqda..." : "O'chirish"}
+              {isDeleting ? "O'chirilmoqda..." : "Ha, o'chirish"}
             </Button>
           </DialogFooter>
         </DialogContent>

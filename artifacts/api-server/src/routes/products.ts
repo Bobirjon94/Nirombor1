@@ -1,6 +1,6 @@
 import { Router, type IRouter } from "express";
 import { eq, and, like, count, sql } from "drizzle-orm";
-import { db, productsTable, brandsTable, inventoryTable, stockMovementsTable, orderItemsTable } from "@workspace/db";
+import { db, productsTable, brandsTable, inventoryTable, stockMovementsTable, orderItemsTable, ordersTable } from "@workspace/db";
 import { requireAuth, requireRole } from "../middlewares/auth";
 
 const router: IRouter = Router();
