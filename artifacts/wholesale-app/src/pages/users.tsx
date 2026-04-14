@@ -44,7 +44,7 @@ export default function Users() {
   const [isEditOpen, setIsEditOpen] = useState(false);
   const [selectedUser, setSelectedUser] = useState<any>(null);
 
-  const emptyForm = { username: "", password: "", name: "", email: "", role: "shop", phone: "", isActive: true, shopId: "" };
+  const emptyForm = { username: "", password: "", name: "", email: "", role: "", phone: "", isActive: true, shopId: "" };
   const [formData, setFormData] = useState({ ...emptyForm });
 
   const queryClient = useQueryClient();
@@ -200,7 +200,7 @@ export default function Users() {
                 <div className="space-y-2">
                   <Label>Rol *</Label>
                   <Select value={formData.role} onValueChange={(v) => setFormData({ ...formData, role: v, shopId: "" })}>
-                    <SelectTrigger><SelectValue /></SelectTrigger>
+                    <SelectTrigger><SelectValue placeholder="Rolni tanlang..." /></SelectTrigger>
                     <SelectContent>
                       <SelectItem value="admin">Admin</SelectItem>
                       <SelectItem value="agent">Savdo agenti</SelectItem>
@@ -257,7 +257,7 @@ export default function Users() {
               <Button
                 onClick={handleCreate}
                 disabled={
-                  !formData.username || !formData.password || !formData.name ||
+                  !formData.username || !formData.password || !formData.name || !formData.role ||
                   createMutation.isPending
                 }
               >

@@ -56,8 +56,8 @@ router.get("/users", requireAuth, async (req, res): Promise<void> => {
 router.post("/users", requireRole("admin"), async (req, res): Promise<void> => {
   const { username, password, name, email, role, phone, shopId } = req.body;
 
-  if (!username || !password || !name || !email || !role) {
-    res.status(400).json({ message: "Majburiy maydonlar to'ldirilmagan" });
+  if (!username || !password || !name || !role) {
+    res.status(400).json({ message: "Majburiy maydonlar to'ldirilmagan (username, password, name, role)" });
     return;
   }
 

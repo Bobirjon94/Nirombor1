@@ -32,7 +32,7 @@ function parseGoogleMapsUrl(url: string): { lat: number; lng: number } | null {
 export default function Shops() {
   const { user } = useAuth();
   const { data: shopsData, isLoading } = useListShops({});
-  const shops = (shopsData?.shops || []) as any[];
+  const shops = (Array.isArray(shopsData) ? shopsData : (shopsData as any)?.shops || []) as any[];
   
   const { data: agentsData } = useListUsers({ role: 'agent' });
   const agents = agentsData?.users || [];
@@ -54,7 +54,10 @@ export default function Shops() {
         queryClient.invalidateQueries({ queryKey: getListShopsQueryKey() });
         setIsCreateOpen(false);
         setFormData(emptyForm);
-      }
+      },
+      onError: (err: any) => {
+        toast({ title: "Xato", description: err?.response?.data?.message || err?.message || "Do'kon yaratishda xato yuz berdi", variant: "destructive" });
+      },
     }
   });
 
@@ -64,7 +67,10 @@ export default function Shops() {
         toast({ title: "Do'kon yangilandi" });
         queryClient.invalidateQueries({ queryKey: getListShopsQueryKey() });
         setIsEditOpen(false);
-      }
+      },
+      onError: (err: any) => {
+        toast({ title: "Xato", description: err?.response?.data?.message || err?.message || "Xato yuz berdi", variant: "destructive" });
+      },
     }
   });
 
@@ -73,7 +79,10 @@ export default function Shops() {
       onSuccess: () => {
         toast({ title: "Agent muvaffaqiyatli belgilandi" });
         queryClient.invalidateQueries({ queryKey: getListShopsQueryKey() });
-      }
+      },
+      onError: (err: any) => {
+        toast({ title: "Xato", description: err?.response?.data?.message || err?.message || "Agent belgilashda xato", variant: "destructive" });
+      },
     }
   });
 
