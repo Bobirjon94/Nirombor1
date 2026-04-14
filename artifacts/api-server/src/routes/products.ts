@@ -283,22 +283,41 @@ router.delete("/products/:id", requireRole("admin"), async (req, res): Promise<v
   const raw = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
   const id = parseInt(raw, 10);
 
-  // Block if product is referenced in any orders
-  const [orderRef] = await db.select({ c: count() }).from(orderItemsTable).where(eq(orderItemsTable.productId, id));
-  if (Number(orderRef.c) > 0) {
-    res.status(409).json({ message: "Bu mahsulot buyurtmalarda ishlatilgan. O'chirib bo'lmaydi — Nofaol qilib qo'yishingiz mumkin." });
+  const [product] = await db.select().from(productsTable).where(eq(productsTable.id, id));
+  if (!product) {
+    res.status(404).json({ message: "Mahsulot topilmadi" });
     return;
   }
 
-  // Delete stock movements first, then inventory, then product
-  const [inv] = await db.select({ id: inventoryTable.id }).from(inventoryTable).where(eq(inventoryTable.productId, id));
-  if (inv) {
-    await db.delete(stockMovementsTable).where(eq(stockMovementsTable.productId, id));
-    await db.delete(inventoryTable).where(eq(inventoryTable.productId, id));
+  // Find all order items referencing this product
+  const affectedItems = await db.select().from(orderItemsTable).where(eq(orderItemsTable.productId, id));
+
+  if (affectedItems.length > 0) {
+    // Remove order items and recalculate each affected order's totals
+    const affectedOrderIds = [...new Set(affectedItems.map(i => i.orderId))];
+
+    await db.delete(orderItemsTable).where(eq(orderItemsTable.productId, id));
+
+    for (const orderId of affectedOrderIds) {
+      const remaining = await db.select().from(orderItemsTable).where(eq(orderItemsTable.orderId, orderId));
+      const newSubtotal = remaining.reduce((sum, r) => sum + parseFloat(String(r.totalPrice)), 0);
+      const [ord] = await db.select().from(ordersTable).where(eq(ordersTable.id, orderId));
+      if (ord) {
+        const discount = parseFloat(String(ord.discount)) || 0;
+        const newTotal = Math.max(0, newSubtotal - discount);
+        await db.update(ordersTable)
+          .set({ subtotal: String(newSubtotal), total: String(newTotal) })
+          .where(eq(ordersTable.id, orderId));
+      }
+    }
   }
 
+  // Delete stock movements, inventory, then product
+  await db.delete(stockMovementsTable).where(eq(stockMovementsTable.productId, id));
+  await db.delete(inventoryTable).where(eq(inventoryTable.productId, id));
   await db.delete(productsTable).where(eq(productsTable.id, id));
-  res.json({ success: true, message: "Mahsulot o'chirildi" });
+
+  res.json({ success: true, message: "Mahsulot o'chirildi", affectedOrders: affectedItems.length > 0 ? [...new Set(affectedItems.map(i => i.orderId))].length : 0 });
 });
 
 export default router;
