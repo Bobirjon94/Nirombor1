@@ -106,16 +106,6 @@ export default function Login() {
               ) : "Kirish"}
             </Button>
             
-            <div className="mt-6 text-center text-sm text-muted-foreground bg-muted/50 p-4 rounded-xl border border-border/50">
-              <p className="font-semibold mb-1">Demo hisoblar:</p>
-              <div className="grid grid-cols-2 gap-2 text-xs">
-                <span>Admin: <code className="bg-background px-1 py-0.5 rounded">admin</code></span>
-                <span>Do'kon: <code className="bg-background px-1 py-0.5 rounded">shop1</code></span>
-                <span>Agent: <code className="bg-background px-1 py-0.5 rounded">agent1</code></span>
-                <span>Haydovchi: <code className="bg-background px-1 py-0.5 rounded">driver1</code></span>
-              </div>
-              <p className="mt-2 opacity-70">(Parollar: admin123 / shop123 / agent123 / driver123)</p>
-            </div>
           </form>
         </div>
       </div>
