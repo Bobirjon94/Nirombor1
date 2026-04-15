@@ -14,8 +14,9 @@ import { format } from "date-fns";
 import { useToast } from "@/hooks/use-toast";
 import {
   AlertTriangle, Boxes, History, Package, ScanBarcode,
-  ArrowDownToLine, ArrowUpFromLine, CheckCircle2, Search, X
+  ArrowDownToLine, ArrowUpFromLine, CheckCircle2, Search, X, FileSpreadsheet, FileText
 } from "lucide-react";
+import { exportToExcel, exportToPdf } from "@/lib/export";
 
 const API_BASE = "/api";
 const getHeaders = () => ({
@@ -68,6 +69,7 @@ export default function Inventory() {
   const [showSuccess, setShowSuccess] = useState(false);
   const [manualSearch, setManualSearch] = useState("");
 
+  const [exporting, setExporting] = useState<"pdf" | "excel" | null>(null);
   const scanInputRef = useRef<HTMLInputElement>(null);
   const queryClient = useQueryClient();
   const { toast } = useToast();
@@ -187,6 +189,56 @@ export default function Inventory() {
     }
   };
 
+  function handleExcelExport() {
+    setExporting("excel");
+    try {
+      const dateStr = new Date().toISOString().slice(0, 10);
+      exportToExcel(`ombor_${dateStr}`, [
+        {
+          name: "Zaxira",
+          headers: ["Mahsulot nomi", "SKU", "Birlik", "Miqdor", "Min. daraja", "Holat"],
+          rows: inventory.map((item: any) => [
+            item.productName ?? item.name ?? "", item.sku ?? "",
+            item.unit ?? "dona", item.quantity ?? 0, item.minStockLevel ?? 0,
+            (item.quantity ?? 0) <= (item.minStockLevel ?? 0) ? "Kam zaxira" : "Yetarli",
+          ]),
+        },
+        {
+          name: "Harakatlar",
+          headers: ["Sana", "Mahsulot", "SKU", "Harakat", "Miqdor", "Sabab"],
+          rows: movements.map((m: any) => [
+            m.createdAt ? new Date(m.createdAt).toLocaleDateString("uz-UZ") : "",
+            m.productName ?? "", m.sku ?? "",
+            m.type === "in" ? "Kirdi" : m.type === "out" ? "Chiqdi" : m.type ?? "",
+            m.quantity ?? 0, m.reason ?? "",
+          ]),
+        },
+      ]);
+    } finally {
+      setExporting(null);
+    }
+  }
+
+  function handlePdfExport() {
+    setExporting("pdf");
+    try {
+      const dateStr = new Date().toISOString().slice(0, 10);
+      exportToPdf(`ombor_${dateStr}`, "Ombor zaxira hisoboti", [
+        {
+          heading: "Mahsulot zaxiralari",
+          headers: ["Mahsulot nomi", "SKU", "Birlik", "Miqdor", "Min. daraja", "Holat"],
+          rows: inventory.map((item: any) => [
+            item.productName ?? item.name ?? "", item.sku ?? "",
+            item.unit ?? "dona", item.quantity ?? 0, item.minStockLevel ?? 0,
+            (item.quantity ?? 0) <= (item.minStockLevel ?? 0) ? "Kam zaxira" : "Yetarli",
+          ]),
+        },
+      ]);
+    } finally {
+      setExporting(null);
+    }
+  }
+
   const clearScan = () => {
     setScannedProduct(null);
     setScanError("");
@@ -200,9 +252,21 @@ export default function Inventory() {
 
   return (
     <div className="space-y-8">
-      <div>
-        <h1 className="text-3xl font-bold font-display text-foreground">Omborni boshqarish</h1>
-        <p className="text-muted-foreground mt-1">Mahsulot zaxira darajalarini kuzatib boring va sozlang.</p>
+      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+        <div>
+          <h1 className="text-3xl font-bold font-display text-foreground">Omborni boshqarish</h1>
+          <p className="text-muted-foreground mt-1">Mahsulot zaxira darajalarini kuzatib boring va sozlang.</p>
+        </div>
+        <div className="flex gap-2">
+          <Button variant="outline" size="sm" onClick={handleExcelExport} disabled={!!exporting} className="gap-1.5 border-emerald-300 text-emerald-700 hover:bg-emerald-50">
+            <FileSpreadsheet className="h-4 w-4" />
+            {exporting === "excel" ? "..." : "Excel"}
+          </Button>
+          <Button variant="outline" size="sm" onClick={handlePdfExport} disabled={!!exporting} className="gap-1.5 border-red-300 text-red-700 hover:bg-red-50">
+            <FileText className="h-4 w-4" />
+            {exporting === "pdf" ? "..." : "PDF"}
+          </Button>
+        </div>
       </div>
 
       <Tabs defaultValue="all" value={activeTab} onValueChange={setActiveTab} className="w-full">

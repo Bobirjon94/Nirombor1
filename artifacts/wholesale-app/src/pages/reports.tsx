@@ -3,23 +3,104 @@ import { useGetTopProducts, useGetTopShops, useGetSalesReport, useGetFinancialRe
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { BarChart, Bar, LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, PieChart, Pie, Cell } from 'recharts';
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { DollarSign, TrendingUp, ShoppingBag, Store, Users, Target } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { DollarSign, TrendingUp, ShoppingBag, Store, Users, Target, FileSpreadsheet, FileText } from "lucide-react";
+import { exportToExcel, exportToPdf } from "@/lib/export";
 
 export default function Reports() {
   const [timeRange, setTimeRange] = useState("month");
-  
-  const from = timeRange === "week" ? new Date(Date.now() - 7*24*60*60*1000).toISOString() : 
+  const [exporting, setExporting] = useState<"pdf" | "excel" | null>(null);
+
+  const from = timeRange === "week" ? new Date(Date.now() - 7*24*60*60*1000).toISOString() :
                timeRange === "month" ? new Date(Date.now() - 30*24*60*60*1000).toISOString() : undefined;
 
   const { data: salesData } = useGetSalesReport({ from, groupBy: timeRange === "week" ? 'day' : 'day' });
   const { data: financeData } = useGetFinancialReport({ from });
-  const { data: topProducts } = useGetTopProducts({ from, limit: 5 });
-  const { data: topShops } = useGetTopShops({ from, limit: 5 });
+  const { data: topProducts } = useGetTopProducts({ from, limit: 10 });
+  const { data: topShops } = useGetTopShops({ from, limit: 10 });
   const { data: agentPerf } = useGetAgentPerformance({ from });
 
-  const formatCurrency = (val: number) => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 }).format(val || 0);
-
+  const fmt = (val: number) => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 }).format(val || 0);
   const COLORS = ['hsl(var(--chart-1))', 'hsl(var(--chart-2))', 'hsl(var(--chart-3))', 'hsl(var(--chart-4))', 'hsl(var(--chart-5))'];
+
+  const rangeLabel = timeRange === "week" ? "Sunggi 7 kun" : timeRange === "month" ? "Sunggi 30 kun" : "Barcha vaqt";
+  const dateStr = new Date().toISOString().slice(0, 10);
+
+  function handleExcelExport() {
+    setExporting("excel");
+    try {
+      const sheets = [
+        {
+          name: "Moliyaviy ko'rsatkichlar",
+          headers: ["Ko'rsatkich", "Qiymat"],
+          rows: [
+            ["Umumiy daromad", fmt(financeData?.totalRevenue || 0)],
+            ["Yalpi foyda", fmt(financeData?.grossProfit || 0)],
+            ["Umumiy buyurtmalar", financeData?.totalOrders || 0],
+            ["O'rtacha buyurtma qiymati", fmt(financeData?.averageOrderValue || 0)],
+          ],
+        },
+        {
+          name: "Sotuv tendentsiyasi",
+          headers: ["Sana", "Daromad ($)", "Buyurtmalar"],
+          rows: (salesData?.data || []).map((d: any) => [d.label, d.revenue ?? 0, d.orders ?? 0]),
+        },
+        {
+          name: "Top mahsulotlar",
+          headers: ["Mahsulot", "Jami sotilgan (dona)", "Daromad ($)"],
+          rows: (topProducts || []).map((p: any) => [p.productName, p.totalSold ?? 0, fmt(p.totalRevenue ?? 0)]),
+        },
+        {
+          name: "Top do'konlar",
+          headers: ["Do'kon", "Buyurtmalar", "Daromad ($)"],
+          rows: (topShops || []).map((s: any) => [s.shopName, s.totalOrders ?? 0, fmt(s.totalRevenue ?? 0)]),
+        },
+        {
+          name: "Agent samaradorligi",
+          headers: ["Agent", "Do'konlar", "Buyurtmalar", "Daromad ($)"],
+          rows: (agentPerf || []).map((a: any) => [a.agentName, a.totalShops ?? 0, a.totalOrders ?? 0, fmt(a.totalRevenue ?? 0)]),
+        },
+      ];
+      exportToExcel(`hisobot_${dateStr}`, sheets);
+    } finally {
+      setExporting(null);
+    }
+  }
+
+  function handlePdfExport() {
+    setExporting("pdf");
+    try {
+      exportToPdf(`hisobot_${dateStr}`, `Hisobot — ${rangeLabel}`, [
+        {
+          heading: "Moliyaviy ko'rsatkichlar",
+          headers: ["Ko'rsatkich", "Qiymat"],
+          rows: [
+            ["Umumiy daromad", fmt(financeData?.totalRevenue || 0)],
+            ["Yalpi foyda", fmt(financeData?.grossProfit || 0)],
+            ["Umumiy buyurtmalar", String(financeData?.totalOrders || 0)],
+            ["O'rtacha buyurtma qiymati", fmt(financeData?.averageOrderValue || 0)],
+          ],
+        },
+        {
+          heading: "Eng ko'p sotilgan mahsulotlar",
+          headers: ["Mahsulot", "Jami sotilgan", "Daromad"],
+          rows: (topProducts || []).map((p: any) => [p.productName, String(p.totalSold ?? 0), fmt(p.totalRevenue ?? 0)]),
+        },
+        {
+          heading: "Eng yaxshi do'konlar",
+          headers: ["Do'kon", "Buyurtmalar", "Daromad"],
+          rows: (topShops || []).map((s: any) => [s.shopName, String(s.totalOrders ?? 0), fmt(s.totalRevenue ?? 0)]),
+        },
+        {
+          heading: "Agent samaradorligi",
+          headers: ["Agent", "Do'konlar", "Buyurtmalar", "Daromad"],
+          rows: (agentPerf || []).map((a: any) => [a.agentName, String(a.totalShops ?? 0), String(a.totalOrders ?? 0), fmt(a.totalRevenue ?? 0)]),
+        },
+      ]);
+    } finally {
+      setExporting(null);
+    }
+  }
 
   return (
     <div className="space-y-8">
@@ -28,13 +109,23 @@ export default function Reports() {
           <h1 className="text-3xl font-bold font-display">Tahlil va hisobotlar</h1>
           <p className="text-muted-foreground">Biznesingiz ko'rsatkichlarini chuqur o'rganing.</p>
         </div>
-        <Tabs value={timeRange} onValueChange={setTimeRange}>
-          <TabsList className="bg-muted">
-            <TabsTrigger value="week">So'nggi 7 kun</TabsTrigger>
-            <TabsTrigger value="month">So'nggi 30 kun</TabsTrigger>
-            <TabsTrigger value="all">Barcha vaqt</TabsTrigger>
-          </TabsList>
-        </Tabs>
+        <div className="flex items-center gap-3 flex-wrap">
+          <Tabs value={timeRange} onValueChange={setTimeRange}>
+            <TabsList className="bg-muted">
+              <TabsTrigger value="week">So'nggi 7 kun</TabsTrigger>
+              <TabsTrigger value="month">So'nggi 30 kun</TabsTrigger>
+              <TabsTrigger value="all">Barcha vaqt</TabsTrigger>
+            </TabsList>
+          </Tabs>
+          <Button variant="outline" size="sm" onClick={handleExcelExport} disabled={!!exporting} className="gap-2 border-emerald-300 text-emerald-700 hover:bg-emerald-50">
+            <FileSpreadsheet className="h-4 w-4" />
+            {exporting === "excel" ? "..." : "Excel"}
+          </Button>
+          <Button variant="outline" size="sm" onClick={handlePdfExport} disabled={!!exporting} className="gap-2 border-red-300 text-red-700 hover:bg-red-50">
+            <FileText className="h-4 w-4" />
+            {exporting === "pdf" ? "..." : "PDF"}
+          </Button>
+        </div>
       </div>
 
       {/* KPI Row */}
@@ -43,13 +134,13 @@ export default function Reports() {
           <CardHeader className="pb-2">
             <CardTitle className="text-sm font-medium text-muted-foreground flex items-center"><DollarSign className="h-4 w-4 mr-2 text-primary"/> Umumiy daromad</CardTitle>
           </CardHeader>
-          <CardContent><div className="text-3xl font-bold font-display">{formatCurrency(financeData?.totalRevenue || 0)}</div></CardContent>
+          <CardContent><div className="text-3xl font-bold font-display">{fmt(financeData?.totalRevenue || 0)}</div></CardContent>
         </Card>
         <Card className="border-none shadow-md shadow-black/5">
           <CardHeader className="pb-2">
             <CardTitle className="text-sm font-medium text-muted-foreground flex items-center"><TrendingUp className="h-4 w-4 mr-2 text-emerald-500"/> Yalpi foyda</CardTitle>
           </CardHeader>
-          <CardContent><div className="text-3xl font-bold font-display text-emerald-600">{formatCurrency(financeData?.grossProfit || 0)}</div></CardContent>
+          <CardContent><div className="text-3xl font-bold font-display text-emerald-600">{fmt(financeData?.grossProfit || 0)}</div></CardContent>
         </Card>
         <Card className="border-none shadow-md shadow-black/5">
           <CardHeader className="pb-2">
@@ -61,7 +152,7 @@ export default function Reports() {
           <CardHeader className="pb-2">
             <CardTitle className="text-sm font-medium text-muted-foreground flex items-center"><Target className="h-4 w-4 mr-2 text-purple-500"/> O'rtacha buyurtma qiymati</CardTitle>
           </CardHeader>
-          <CardContent><div className="text-3xl font-bold font-display">{formatCurrency(financeData?.averageOrderValue || 0)}</div></CardContent>
+          <CardContent><div className="text-3xl font-bold font-display">{fmt(financeData?.averageOrderValue || 0)}</div></CardContent>
         </Card>
       </div>
 
@@ -92,9 +183,9 @@ export default function Reports() {
                     cx="50%" cy="50%" innerRadius={80} outerRadius={110} paddingAngle={5}
                     dataKey="revenue" nameKey="brandName" label={({name, percent}) => `${name} ${(percent * 100).toFixed(0)}%`}
                   >
-                    {financeData.revenueByBrand.map((_, index) => <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />)}
+                    {financeData.revenueByBrand.map((_: any, index: number) => <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />)}
                   </Pie>
-                  <Tooltip formatter={(v: number) => formatCurrency(v)} />
+                  <Tooltip formatter={(v: number) => fmt(v)} />
                 </PieChart>
               </ResponsiveContainer>
             ) : (
@@ -122,7 +213,7 @@ export default function Reports() {
           <CardHeader><CardTitle>Eng yaxshi do'konlar</CardTitle></CardHeader>
           <CardContent>
             <div className="space-y-4">
-              {topShops?.map((shop, i) => (
+              {topShops?.map((shop: any, i: number) => (
                 <div key={shop.shopId} className="flex items-center justify-between p-3 rounded-xl hover:bg-muted/50 transition-colors">
                   <div className="flex items-center gap-4">
                     <div className="w-8 h-8 rounded-full bg-primary/10 text-primary flex items-center justify-center font-bold">{i + 1}</div>
@@ -131,9 +222,7 @@ export default function Reports() {
                       <p className="text-xs text-muted-foreground">{shop.totalOrders} buyurtmalar</p>
                     </div>
                   </div>
-                  <div className="text-right font-bold text-foreground">
-                    {formatCurrency(shop.totalRevenue)}
-                  </div>
+                  <div className="text-right font-bold text-foreground">{fmt(shop.totalRevenue)}</div>
                 </div>
               ))}
               {!topShops?.length && <p className="text-center py-4 text-muted-foreground">Do'kon ma'lumotlari mavjud emas</p>}
@@ -155,12 +244,12 @@ export default function Reports() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border">
-                  {agentPerf?.map(agent => (
+                  {agentPerf?.map((agent: any) => (
                     <tr key={agent.agentId}>
                       <td className="px-4 py-3 font-medium flex items-center gap-2"><Users className="h-4 w-4 text-muted-foreground"/> {agent.agentName}</td>
                       <td className="px-4 py-3 text-center">{agent.totalShops}</td>
                       <td className="px-4 py-3 text-center">{agent.totalOrders}</td>
-                      <td className="px-4 py-3 text-right font-bold text-primary">{formatCurrency(agent.totalRevenue)}</td>
+                      <td className="px-4 py-3 text-right font-bold text-primary">{fmt(agent.totalRevenue)}</td>
                     </tr>
                   ))}
                   {!agentPerf?.length && <tr><td colSpan={4} className="text-center py-6 text-muted-foreground">Agent ma'lumotlari mavjud emas</td></tr>}

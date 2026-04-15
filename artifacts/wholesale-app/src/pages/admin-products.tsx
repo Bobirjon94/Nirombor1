@@ -8,7 +8,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Search, Plus, Package, Edit, Trash2, Printer, Upload, Download, FileSpreadsheet, CheckCircle2, AlertCircle, ChevronLeft, ChevronRight, Pencil, Check, X as XIcon } from "lucide-react";
+import { Search, Plus, Package, Edit, Trash2, Printer, Upload, Download, FileSpreadsheet, CheckCircle2, AlertCircle, ChevronLeft, ChevronRight, Pencil, Check, X as XIcon, FileText } from "lucide-react";
+import { exportToExcel, exportToPdf } from "@/lib/export";
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter
 } from "@/components/ui/dialog";
@@ -412,6 +413,7 @@ export default function AdminProducts() {
   const [isDeleting, setIsDeleting] = useState(false);
   const { rate, setRate } = useExchangeRate();
   const [page, setPage] = useState(1);
+  const [exporting, setExporting] = useState<"pdf" | "excel" | null>(null);
   const PAGE_SIZE = 100;
   const queryClient = useQueryClient();
   const { toast } = useToast();
@@ -425,6 +427,53 @@ export default function AdminProducts() {
 
   function handleImported() {
     queryClient.invalidateQueries({ queryKey: getListProductsQueryKey() });
+  }
+
+  async function fetchAllProducts(): Promise<any[]> {
+    const token = localStorage.getItem("auth_token");
+    const res = await fetch(`/api/products?limit=5000`, { headers: { Authorization: `Bearer ${token}` } });
+    const data = await res.json();
+    return data?.products ?? [];
+  }
+
+  async function handleExcelExport() {
+    setExporting("excel");
+    try {
+      const all = await fetchAllProducts();
+      const dateStr = new Date().toISOString().slice(0, 10);
+      exportToExcel(`mahsulotlar_${dateStr}`, [{
+        name: "Mahsulotlar",
+        headers: ["Nomi", "SKU", "Brend", "Kategoriya", "Birlik", "Quti olchami", "Chakana narx", "Ulgurji narx", "Valyuta", "Holat"],
+        rows: all.map(p => [
+          p.name, p.sku, p.brandName ?? "", p.category ?? "", p.unit ?? "dona",
+          p.packSize ?? 1, p.unitPrice ?? 0, p.wholesalePrice ?? 0, p.currency ?? "UZS",
+          p.isActive ? "Faol" : "Nofaol",
+        ]),
+      }]);
+    } catch {
+      toast({ title: "Export xatosi", variant: "destructive" });
+    } finally {
+      setExporting(null);
+    }
+  }
+
+  async function handlePdfExport() {
+    setExporting("pdf");
+    try {
+      const all = await fetchAllProducts();
+      const dateStr = new Date().toISOString().slice(0, 10);
+      exportToPdf(`mahsulotlar_${dateStr}`, "Mahsulotlar ro'yxati", [{
+        headers: ["Nomi", "SKU", "Brend", "Kategoriya", "Birlik", "Narx", "Valyuta", "Holat"],
+        rows: all.map(p => [
+          p.name, p.sku, p.brandName ?? "", p.category ?? "", p.unit ?? "dona",
+          p.unitPrice ?? 0, p.currency ?? "UZS", p.isActive ? "Faol" : "Nofaol",
+        ]),
+      }]);
+    } catch {
+      toast({ title: "Export xatosi", variant: "destructive" });
+    } finally {
+      setExporting(null);
+    }
   }
 
   async function handleDelete() {
@@ -470,6 +519,14 @@ export default function AdminProducts() {
               className="pl-9 bg-card border-none shadow-sm"
             />
           </div>
+          <Button variant="outline" size="sm" onClick={handleExcelExport} disabled={!!exporting} className="gap-1.5 border-emerald-300 text-emerald-700 hover:bg-emerald-50 shrink-0">
+            <FileSpreadsheet className="h-4 w-4" />
+            {exporting === "excel" ? "..." : "Excel"}
+          </Button>
+          <Button variant="outline" size="sm" onClick={handlePdfExport} disabled={!!exporting} className="gap-1.5 border-red-300 text-red-700 hover:bg-red-50 shrink-0">
+            <FileText className="h-4 w-4" />
+            {exporting === "pdf" ? "..." : "PDF"}
+          </Button>
           <CsvImportDialog onImported={handleImported} />
           <CreateProductDialog
             brands={brands as any[] ?? []}
