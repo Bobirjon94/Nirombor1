@@ -2,6 +2,8 @@ import { Router, type IRouter } from "express";
 import { eq, count, sum, sql } from "drizzle-orm";
 import { db, shopsTable, usersTable, ordersTable } from "@workspace/db";
 import { requireAuth, requireRole } from "../middlewares/auth";
+import https from "https";
+import http from "http";
 
 const router: IRouter = Router();
 
@@ -25,6 +27,34 @@ async function getShopWithStats(shopId: number) {
     totalRevenue: parseFloat(String(stats?.totalRevenue || 0)),
   };
 }
+
+function followRedirect(url: string, maxRedirects = 8): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const get = url.startsWith("https") ? https.get : http.get;
+    const req = get(url, { headers: { "User-Agent": "Mozilla/5.0" } }, (res) => {
+      if (res.statusCode && res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) {
+        if (maxRedirects <= 0) return reject(new Error("Too many redirects"));
+        const next = res.headers.location.startsWith("http") ? res.headers.location : new URL(res.headers.location, url).toString();
+        resolve(followRedirect(next, maxRedirects - 1));
+      } else {
+        resolve(res.headers["x-final-url"] as string || url);
+      }
+    });
+    req.on("error", reject);
+    req.setTimeout(5000, () => { req.destroy(); reject(new Error("Timeout")); });
+  });
+}
+
+router.get("/resolve-maps-url", requireAuth, async (req, res): Promise<void> => {
+  const url = req.query.url as string;
+  if (!url) { res.status(400).json({ message: "url required" }); return; }
+  try {
+    const resolved = await followRedirect(url);
+    res.json({ resolved });
+  } catch {
+    res.status(400).json({ message: "Could not resolve URL" });
+  }
+});
 
 router.get("/shops", requireAuth, async (req, res): Promise<void> => {
   const { agentId } = req.query as Record<string, string>;

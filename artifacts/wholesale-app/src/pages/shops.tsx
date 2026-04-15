@@ -46,7 +46,7 @@ export default function Shops() {
 
   const emptyForm = { name: "", address: "", phone: "", email: "", agentId: "", mapsUrl: "", latitude: "", longitude: "" };
   const [formData, setFormData] = useState(emptyForm);
-  const [mapsStatus, setMapsStatus] = useState<"idle" | "ok" | "error">("idle");
+  const [mapsStatus, setMapsStatus] = useState<"idle" | "ok" | "error" | "resolving">("idle");
 
   const queryClient = useQueryClient();
   const { toast } = useToast();
@@ -116,17 +116,42 @@ export default function Shops() {
   });
 
   // --- helpers ---
-  const handleMapsUrlChange = (url: string) => {
+  const handleMapsUrlChange = async (url: string) => {
     setFormData(f => ({ ...f, mapsUrl: url, latitude: "", longitude: "" }));
     setMapsStatus("idle");
-    if (!url) return;
+    if (!url || url.length < 10) return;
+
+    // Try parsing coordinates directly first (full URLs)
     const coords = parseGoogleMapsUrl(url);
     if (coords) {
       setFormData(f => ({ ...f, mapsUrl: url, latitude: coords.lat.toString(), longitude: coords.lng.toString() }));
       setMapsStatus("ok");
-    } else if (url.length > 10) {
-      setMapsStatus("error");
+      return;
     }
+
+    // Shortened URL — resolve server-side
+    if (url.includes("goo.gl") || url.includes("maps.app") || url.includes("g.co")) {
+      setMapsStatus("resolving");
+      try {
+        const token = localStorage.getItem("auth_token");
+        const resp = await fetch(`${API_BASE}/api/resolve-maps-url?url=${encodeURIComponent(url)}`, {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        if (resp.ok) {
+          const { resolved } = await resp.json();
+          const resolvedCoords = parseGoogleMapsUrl(resolved);
+          if (resolvedCoords) {
+            setFormData(f => ({ ...f, mapsUrl: url, latitude: resolvedCoords.lat.toString(), longitude: resolvedCoords.lng.toString() }));
+            setMapsStatus("ok");
+            return;
+          }
+        }
+      } catch {}
+      setMapsStatus("error");
+      return;
+    }
+
+    setMapsStatus("error");
   };
 
   const getLatLng = () => {
@@ -236,15 +261,21 @@ export default function Shops() {
           </a>
         </div>
       )}
+      {mapsStatus === "resolving" && (
+        <p className="text-xs text-blue-600 flex items-center gap-1 animate-pulse">
+          <AlertCircle className="h-3 w-3" />
+          Havola tekshirilmoqda...
+        </p>
+      )}
       {mapsStatus === "error" && (
         <p className="text-xs text-amber-600 flex items-center gap-1">
           <AlertCircle className="h-3 w-3" />
-          Havoladan koordinatalar olinmadi. To'liq Google Maps havolasini joylashtiring.
+          Koordinatalar topilmadi. Quyidagi manzilni sinab ko'ring: Google Maps → joy → "Ulashish" → "Havolani nusxalash"
         </p>
       )}
       {mapsStatus === "idle" && (
         <p className="text-xs text-muted-foreground">
-          Google Maps da do'konni toping → "Ulashish" → havolani nusxalab joylashtiring
+          Google Maps da do'konni toping → "Ulashish" → havolani nusxalab joylashtiring (qisqa yoki to'liq havola qabul qilinadi)
         </p>
       )}
     </div>
