@@ -47,3 +47,22 @@ export async function notifyWarehouse(chatId: string | null | undefined, opts: {
     `Buyurtmani ombordan tayyorlang.`;
   await sendTelegramMessage(chatId, msg);
 }
+
+export async function notifyNewOrder(chatId: string | null | undefined, opts: {
+  orderNumber: string;
+  shopName: string;
+  itemCount: number;
+  total: number;
+  notes?: string;
+}): Promise<void> {
+  if (!chatId) return;
+  const msg =
+    `🔔 <b>Yangi buyurtma keldi!</b>\n\n` +
+    `📦 Buyurtma: <b>#${opts.orderNumber}</b>\n` +
+    `🏪 Do'kon: <b>${opts.shopName}</b>\n` +
+    `🛒 Mahsulotlar: <b>${opts.itemCount} ta</b>\n` +
+    `💰 Summa: <b>${opts.total.toLocaleString()} so'm</b>` +
+    (opts.notes ? `\n📝 Izoh: ${opts.notes}` : "") +
+    `\n\nDistriHub admin paneliga kiring va tasdiqlang.`;
+  await sendTelegramMessage(chatId, msg);
+}
