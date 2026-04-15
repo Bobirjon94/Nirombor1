@@ -1,14 +1,109 @@
 import { useState } from "react";
 import { useListDeliveries, useUpdateDeliveryStatus } from "@workspace/api-client-react";
 import { getListDeliveriesQueryKey } from "@workspace/api-client-react";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/lib/auth-context";
 import { useToast } from "@/hooks/use-toast";
-import { MapPin, Navigation, CheckCircle2, AlertCircle, Package, Map, ChevronDown, ChevronUp, ExternalLink } from "lucide-react";
+import { MapPin, Navigation, CheckCircle2, AlertCircle, Package, Map, ChevronDown, ChevronUp, ExternalLink, ShoppingCart } from "lucide-react";
 import { format } from "date-fns";
+
+function useOrderDetails(orderId: number | undefined) {
+  return useQuery({
+    queryKey: ["order-details", orderId],
+    queryFn: async () => {
+      if (!orderId) return null;
+      const token = localStorage.getItem("auth_token");
+      const res = await fetch(`/api/orders/${orderId}`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (!res.ok) return null;
+      return res.json();
+    },
+    enabled: !!orderId,
+    staleTime: 60_000,
+  });
+}
+
+function OrderItems({ orderId }: { orderId: number }) {
+  const [open, setOpen] = useState(false);
+  const { data: order, isLoading } = useOrderDetails(open ? orderId : undefined);
+  const items: any[] = order?.items ?? [];
+
+  return (
+    <div className="mt-3 rounded-xl border border-border overflow-hidden">
+      <button
+        onClick={() => setOpen(o => !o)}
+        className="w-full flex items-center justify-between px-4 py-2.5 hover:bg-muted/50 transition-colors bg-muted/20"
+      >
+        <div className="flex items-center gap-2 text-sm font-medium">
+          <ShoppingCart className="h-4 w-4 text-primary" />
+          <span>Buyurtma tarkibi</span>
+          {order && (
+            <Badge variant="secondary" className="text-[10px] px-1.5 py-0 ml-1">
+              {items.length} ta mahsulot
+            </Badge>
+          )}
+        </div>
+        {open ? <ChevronUp className="h-4 w-4 text-muted-foreground" /> : <ChevronDown className="h-4 w-4 text-muted-foreground" />}
+      </button>
+
+      {open && (
+        <div className="bg-card">
+          {isLoading ? (
+            <p className="px-4 py-4 text-sm text-muted-foreground">Yuklanmoqda...</p>
+          ) : items.length === 0 ? (
+            <p className="px-4 py-4 text-sm text-muted-foreground">Mahsulotlar topilmadi.</p>
+          ) : (
+            <>
+              <table className="w-full text-sm text-left">
+                <thead className="bg-muted/30 text-muted-foreground text-xs uppercase">
+                  <tr>
+                    <th className="px-4 py-2">Mahsulot</th>
+                    <th className="px-4 py-2 text-center">SKU</th>
+                    <th className="px-4 py-2 text-center">Miqdor</th>
+                    <th className="px-4 py-2 text-right">Narx</th>
+                    <th className="px-4 py-2 text-right">Jami</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-border">
+                  {items.map((item: any, i: number) => (
+                    <tr key={i} className="hover:bg-muted/20">
+                      <td className="px-4 py-2.5 font-medium">{item.productName ?? "—"}</td>
+                      <td className="px-4 py-2.5 text-center font-mono text-xs text-muted-foreground">{item.sku ?? "—"}</td>
+                      <td className="px-4 py-2.5 text-center">
+                        <span className="font-semibold">{item.quantity}</span>
+                      </td>
+                      <td className="px-4 py-2.5 text-right text-muted-foreground">
+                        {Number(item.unitPrice).toLocaleString()} {item.currency ?? "UZS"}
+                      </td>
+                      <td className="px-4 py-2.5 text-right font-semibold">
+                        {Number(item.totalPrice).toLocaleString()} {item.currency ?? "UZS"}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              <div className="flex justify-between items-center px-4 py-2.5 bg-muted/20 border-t border-border text-sm">
+                <span className="text-muted-foreground">Jami summa</span>
+                <span className="font-bold text-base">
+                  {Number(order?.total ?? 0).toLocaleString()} UZS
+                </span>
+              </div>
+              {order?.notes && (
+                <div className="px-4 py-2.5 bg-amber-50 border-t border-amber-100 text-xs text-amber-800">
+                  <span className="font-medium">Izoh:</span> {order.notes}
+                </div>
+              )}
+            </>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
 
 function buildOsmEmbedUrl(lat: number, lng: number) {
   const delta = 0.006;
@@ -211,6 +306,8 @@ export default function MyDeliveries() {
                       )}
                     </div>
                   </div>
+
+                  <OrderItems orderId={delivery.orderId} />
 
                   <DeliveryMap
                     lat={delivery.shopLatitude ?? null}
