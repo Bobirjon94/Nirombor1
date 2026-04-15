@@ -37,7 +37,17 @@ export default function MyOrders() {
     }
   });
 
-  const formatCurrency = (val: number) => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(val);
+  const USD_RATE = Number(localStorage.getItem("usd_rate") || "12700");
+  const formatCurrency = (val: number) => {
+    if (!val) return "—";
+    if (val > 1000) return `${Math.round(val).toLocaleString("uz-UZ")} so'm`;
+    return `$${val.toFixed(2)}`;
+  };
+  const formatCurrencyFull = (val: number) => {
+    if (!val) return "—";
+    if (val > 1000) return `${Math.round(val).toLocaleString("uz-UZ")} so'm`;
+    return `$${val.toFixed(2)} ≈ ${Math.round(val * USD_RATE).toLocaleString("uz-UZ")} so'm`;
+  };
 
   const getStatusColor = (status: string) => {
     switch(status) {
@@ -168,7 +178,7 @@ export default function MyOrders() {
 
               <div className="bg-card border border-border p-4 rounded-xl space-y-2">
                 <div className="flex justify-between text-sm">
-                  <span className="text-muted-foreground">Jami</span>
+                  <span className="text-muted-foreground">Yig'indi</span>
                   <span>{formatCurrency(selectedOrder.subtotal)}</span>
                 </div>
                 {selectedOrder.discount > 0 && (
@@ -178,8 +188,8 @@ export default function MyOrders() {
                   </div>
                 )}
                 <div className="flex justify-between font-bold text-lg pt-2 border-t border-border mt-2">
-                  <span>Jami</span>
-                  <span className="text-primary">{formatCurrency(selectedOrder.total)}</span>
+                  <span>Jami to'lov</span>
+                  <span className="text-primary">{formatCurrencyFull(selectedOrder.total)}</span>
                 </div>
               </div>
 

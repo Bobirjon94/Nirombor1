@@ -176,6 +176,40 @@ router.post("/inventory/scan", requireRole("admin"), async (req, res): Promise<v
   });
 });
 
+// Per-product kirim/chiqim summary
+router.get("/inventory/summary", requireRole("admin"), async (req, res): Promise<void> => {
+  const rows = await db
+    .select({
+      productId: productsTable.id,
+      productName: productsTable.name,
+      sku: productsTable.sku,
+      unit: productsTable.unit,
+      currentStock: inventoryTable.quantity,
+      minStockLevel: productsTable.minStockLevel,
+      totalIn: sql<number>`COALESCE(SUM(CASE WHEN ${stockMovementsTable.type} = 'in' THEN ${stockMovementsTable.quantity} ELSE 0 END), 0)`,
+      totalOut: sql<number>`COALESCE(SUM(CASE WHEN ${stockMovementsTable.type} = 'out' THEN ${stockMovementsTable.quantity} ELSE 0 END), 0)`,
+      totalAdjustment: sql<number>`COALESCE(SUM(CASE WHEN ${stockMovementsTable.type} = 'adjustment' THEN ${stockMovementsTable.quantity} ELSE 0 END), 0)`,
+      movementCount: sql<number>`COUNT(${stockMovementsTable.id})`,
+    })
+    .from(inventoryTable)
+    .leftJoin(productsTable, eq(inventoryTable.productId, productsTable.id))
+    .leftJoin(stockMovementsTable, eq(stockMovementsTable.productId, productsTable.id))
+    .groupBy(
+      productsTable.id, productsTable.name, productsTable.sku,
+      productsTable.unit, productsTable.minStockLevel, inventoryTable.quantity
+    )
+    .orderBy(productsTable.name);
+
+  res.json(rows.map(r => ({
+    ...r,
+    totalIn: Number(r.totalIn),
+    totalOut: Number(r.totalOut),
+    totalAdjustment: Number(r.totalAdjustment),
+    movementCount: Number(r.movementCount),
+    isLowStock: (r.currentStock ?? 0) <= (r.minStockLevel ?? 0),
+  })));
+});
+
 router.get("/inventory/movements", requireAuth, async (req, res): Promise<void> => {
   const { productId, from, to } = req.query as Record<string, string>;
 

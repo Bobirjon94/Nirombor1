@@ -14,7 +14,8 @@ import { format } from "date-fns";
 import { useToast } from "@/hooks/use-toast";
 import {
   AlertTriangle, Boxes, History, Package, ScanBarcode,
-  ArrowDownToLine, ArrowUpFromLine, CheckCircle2, Search, X, FileSpreadsheet, FileText
+  ArrowDownToLine, ArrowUpFromLine, CheckCircle2, Search, X, FileSpreadsheet, FileText,
+  BarChart2, TrendingUp, TrendingDown, Layers
 } from "lucide-react";
 import { exportToExcel, exportToPdf } from "@/lib/export";
 
@@ -70,10 +71,20 @@ export default function Inventory() {
   const [manualSearch, setManualSearch] = useState("");
 
   const [exporting, setExporting] = useState<"pdf" | "excel" | null>(null);
-  const [inventorySearch, setInventorySearch] = useState("");
   const [counterparty, setCounterparty] = useState("");
   const [movementTypeFilter, setMovementTypeFilter] = useState<"all" | "in" | "out" | "adjustment">("all");
+
+  // Search: input (typed) vs committed (applied on button/Enter)
+  const [inventorySearchInput, setInventorySearchInput] = useState("");
+  const [inventorySearch, setInventorySearch] = useState("");
+  const [movementsSearchInput, setMovementsSearchInput] = useState("");
   const [movementsSearch, setMovementsSearch] = useState("");
+  const [summarySearchInput, setSummarySearchInput] = useState("");
+  const [summarySearch, setSummarySearch] = useState("");
+
+  // Per-product kirim/chiqim summary
+  const [summaryData, setSummaryData] = useState<any[]>([]);
+  const [summaryLoading, setSummaryLoading] = useState(false);
   const scanInputRef = useRef<HTMLInputElement>(null);
   const queryClient = useQueryClient();
   const { toast } = useToast();
@@ -114,6 +125,14 @@ export default function Inventory() {
   useEffect(() => {
     if (activeTab === "scan") {
       setTimeout(() => scanInputRef.current?.focus(), 100);
+    }
+    if (activeTab === "summary" && summaryData.length === 0) {
+      setSummaryLoading(true);
+      fetch(`${API_BASE}/inventory/summary`, { headers: getHeaders() })
+        .then(r => r.json())
+        .then(d => setSummaryData(Array.isArray(d) ? d : []))
+        .catch(() => setSummaryData([]))
+        .finally(() => setSummaryLoading(false));
     }
   }, [activeTab]);
 
@@ -277,19 +296,206 @@ export default function Inventory() {
       </div>
 
       <Tabs defaultValue="all" value={activeTab} onValueChange={setActiveTab} className="w-full">
-        <TabsList className="mb-4">
-          <TabsTrigger value="all" className="flex items-center gap-2">
+        <TabsList className="mb-4 flex-wrap h-auto gap-1">
+          <TabsTrigger value="all" className="flex items-center gap-1.5">
             <Boxes className="h-4 w-4" /> Barcha Zaxira
           </TabsTrigger>
-          <TabsTrigger value="low" className="flex items-center gap-2">
+          <TabsTrigger value="low" className="flex items-center gap-1.5">
             <AlertTriangle className="h-4 w-4" /> Kam Zaxira
           </TabsTrigger>
           {isAdmin && (
-            <TabsTrigger value="scan" className="flex items-center gap-2">
+            <TabsTrigger value="summary" className="flex items-center gap-1.5">
+              <BarChart2 className="h-4 w-4" /> Kirim / Chiqim
+            </TabsTrigger>
+          )}
+          {isAdmin && (
+            <TabsTrigger value="scan" className="flex items-center gap-1.5">
               <ScanBarcode className="h-4 w-4" /> Skaner
             </TabsTrigger>
           )}
         </TabsList>
+
+        {/* ─── SUMMARY TAB ─── */}
+        <TabsContent value="summary" className="mt-0">
+          {summaryLoading ? (
+            <div className="text-center py-12 text-muted-foreground animate-pulse">Xulosa yuklanmoqda...</div>
+          ) : (() => {
+            const totalIn = summaryData.reduce((s, r) => s + r.totalIn, 0);
+            const totalOut = summaryData.reduce((s, r) => s + r.totalOut, 0);
+            const lowCount = summaryData.filter(r => r.isLowStock).length;
+            const q = summarySearch.toLowerCase().trim();
+            const filtered = q
+              ? summaryData.filter(r =>
+                  (r.productName ?? "").toLowerCase().includes(q) ||
+                  (r.sku ?? "").toLowerCase().includes(q))
+              : summaryData;
+            return (
+              <div className="space-y-5">
+                {/* Summary KPI cards */}
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                  <Card className="border-none shadow-sm bg-emerald-50 dark:bg-emerald-900/20">
+                    <CardContent className="p-4">
+                      <div className="flex items-center gap-2 mb-1">
+                        <TrendingUp className="h-4 w-4 text-emerald-600" />
+                        <span className="text-xs font-medium text-emerald-700">Jami kirim</span>
+                      </div>
+                      <div className="text-2xl font-bold text-emerald-700">+{totalIn.toLocaleString()}</div>
+                      <div className="text-xs text-emerald-600/70 mt-0.5">barcha vaqt uchun</div>
+                    </CardContent>
+                  </Card>
+                  <Card className="border-none shadow-sm bg-blue-50 dark:bg-blue-900/20">
+                    <CardContent className="p-4">
+                      <div className="flex items-center gap-2 mb-1">
+                        <TrendingDown className="h-4 w-4 text-blue-600" />
+                        <span className="text-xs font-medium text-blue-700">Jami chiqim</span>
+                      </div>
+                      <div className="text-2xl font-bold text-blue-700">-{totalOut.toLocaleString()}</div>
+                      <div className="text-xs text-blue-600/70 mt-0.5">barcha vaqt uchun</div>
+                    </CardContent>
+                  </Card>
+                  <Card className="border-none shadow-sm bg-violet-50 dark:bg-violet-900/20">
+                    <CardContent className="p-4">
+                      <div className="flex items-center gap-2 mb-1">
+                        <Layers className="h-4 w-4 text-violet-600" />
+                        <span className="text-xs font-medium text-violet-700">Mahsulot turlari</span>
+                      </div>
+                      <div className="text-2xl font-bold text-violet-700">{summaryData.length}</div>
+                      <div className="text-xs text-violet-600/70 mt-0.5">jami pozitsiya</div>
+                    </CardContent>
+                  </Card>
+                  <Card className="border-none shadow-sm bg-red-50 dark:bg-red-900/20">
+                    <CardContent className="p-4">
+                      <div className="flex items-center gap-2 mb-1">
+                        <AlertTriangle className="h-4 w-4 text-red-600" />
+                        <span className="text-xs font-medium text-red-700">Kam zaxira</span>
+                      </div>
+                      <div className="text-2xl font-bold text-red-700">{lowCount}</div>
+                      <div className="text-xs text-red-600/70 mt-0.5">tovar tugab bormoqda</div>
+                    </CardContent>
+                  </Card>
+                </div>
+                {/* Search */}
+                <div className="flex gap-2">
+                  <div className="relative flex-1">
+                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
+                    <Input
+                      placeholder="Mahsulot nomi yoki SKU..."
+                      value={summarySearchInput}
+                      onChange={e => setSummarySearchInput(e.target.value)}
+                      onKeyDown={e => { if (e.key === "Enter") setSummarySearch(summarySearchInput); if (e.key === "Escape") { setSummarySearchInput(""); setSummarySearch(""); } }}
+                      className="pl-9 pr-9"
+                    />
+                    {summarySearchInput && (
+                      <button onClick={() => { setSummarySearchInput(""); setSummarySearch(""); }} className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground">
+                        <X className="h-4 w-4" />
+                      </button>
+                    )}
+                  </div>
+                  <Button variant="outline" className="shrink-0" onClick={() => setSummarySearch(summarySearchInput)}>
+                    <Search className="h-4 w-4 mr-1.5" /> Qidirish
+                  </Button>
+                </div>
+                {/* Per-product table */}
+                <Card className="border-none shadow-md shadow-black/5 overflow-hidden">
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-sm text-left">
+                      <thead className="bg-muted/50 text-muted-foreground font-medium border-b border-border">
+                        <tr>
+                          <th className="px-4 py-3">Mahsulot</th>
+                          <th className="px-4 py-3">SKU</th>
+                          <th className="px-4 py-3 text-right text-emerald-700">▼ Kirim</th>
+                          <th className="px-4 py-3 text-right text-blue-700">▲ Chiqim</th>
+                          <th className="px-4 py-3 text-right text-amber-700">⚙ Sozlash</th>
+                          <th className="px-4 py-3 text-right">Sof o'zgarish</th>
+                          <th className="px-4 py-3 text-right">Joriy zaxira</th>
+                          <th className="px-4 py-3 text-center">Holat</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-border bg-card">
+                        {filtered.length === 0 ? (
+                          <tr>
+                            <td colSpan={8} className="px-6 py-10 text-center text-muted-foreground">
+                              <Package className="h-8 w-8 mx-auto mb-2 opacity-20" />
+                              <p>{q ? "Qidiruv bo'yicha natija topilmadi." : "Ma'lumot yo'q."}</p>
+                            </td>
+                          </tr>
+                        ) : filtered.map((row: any) => {
+                          const net = row.totalIn - row.totalOut + row.totalAdjustment;
+                          return (
+                            <tr key={row.productId} className={`hover:bg-muted/30 transition-colors ${row.isLowStock ? "bg-red-50/40 dark:bg-red-900/10" : ""}`}>
+                              <td className="px-4 py-3 font-medium max-w-[180px]">
+                                <div className="line-clamp-1">{row.productName}</div>
+                                <div className="text-xs text-muted-foreground">{row.unit}</div>
+                              </td>
+                              <td className="px-4 py-3 font-mono text-xs text-muted-foreground">{row.sku}</td>
+                              <td className="px-4 py-3 text-right">
+                                <span className="inline-flex items-center gap-1 bg-emerald-100 text-emerald-700 px-2 py-0.5 rounded-full text-xs font-bold">
+                                  +{row.totalIn.toLocaleString()}
+                                </span>
+                              </td>
+                              <td className="px-4 py-3 text-right">
+                                <span className="inline-flex items-center gap-1 bg-blue-100 text-blue-700 px-2 py-0.5 rounded-full text-xs font-bold">
+                                  -{row.totalOut.toLocaleString()}
+                                </span>
+                              </td>
+                              <td className="px-4 py-3 text-right">
+                                {row.totalAdjustment !== 0 ? (
+                                  <span className="inline-flex items-center gap-1 bg-amber-100 text-amber-700 px-2 py-0.5 rounded-full text-xs font-bold">
+                                    {row.totalAdjustment > 0 ? "+" : ""}{row.totalAdjustment.toLocaleString()}
+                                  </span>
+                                ) : (
+                                  <span className="text-muted-foreground text-xs">—</span>
+                                )}
+                              </td>
+                              <td className={`px-4 py-3 text-right font-bold tabular-nums ${net >= 0 ? "text-emerald-600" : "text-red-600"}`}>
+                                {net >= 0 ? "+" : ""}{net.toLocaleString()}
+                              </td>
+                              <td className={`px-4 py-3 text-right font-bold tabular-nums ${row.isLowStock ? "text-red-600" : "text-foreground"}`}>
+                                {(row.currentStock ?? 0).toLocaleString()}
+                              </td>
+                              <td className="px-4 py-3 text-center">
+                                {row.isLowStock ? (
+                                  <Badge variant="outline" className="bg-red-100 text-red-700 border-red-200 text-xs">Kam</Badge>
+                                ) : (
+                                  <Badge variant="outline" className="bg-emerald-100 text-emerald-700 border-emerald-200 text-xs">Yaxshi</Badge>
+                                )}
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                      {filtered.length > 0 && (
+                        <tfoot className="bg-muted/30 border-t-2 border-border font-semibold text-sm">
+                          <tr>
+                            <td colSpan={2} className="px-4 py-3 text-muted-foreground">Jami ({filtered.length} ta)</td>
+                            <td className="px-4 py-3 text-right text-emerald-700">
+                              +{filtered.reduce((s: number, r: any) => s + r.totalIn, 0).toLocaleString()}
+                            </td>
+                            <td className="px-4 py-3 text-right text-blue-700">
+                              -{filtered.reduce((s: number, r: any) => s + r.totalOut, 0).toLocaleString()}
+                            </td>
+                            <td className="px-4 py-3 text-right text-amber-700">
+                              {filtered.reduce((s: number, r: any) => s + r.totalAdjustment, 0) !== 0
+                                ? filtered.reduce((s: number, r: any) => s + r.totalAdjustment, 0).toLocaleString()
+                                : "—"}
+                            </td>
+                            <td className="px-4 py-3 text-right">
+                              {(() => { const n = filtered.reduce((s: number, r: any) => s + r.totalIn - r.totalOut + r.totalAdjustment, 0); return `${n >= 0 ? "+" : ""}${n.toLocaleString()}`; })()}
+                            </td>
+                            <td className="px-4 py-3 text-right">
+                              {filtered.reduce((s: number, r: any) => s + (r.currentStock ?? 0), 0).toLocaleString()}
+                            </td>
+                            <td />
+                          </tr>
+                        </tfoot>
+                      )}
+                    </table>
+                  </div>
+                </Card>
+              </div>
+            );
+          })()}
+        </TabsContent>
 
         {/* ─── SCAN TAB ─── */}
         <TabsContent value="scan" className="mt-0">
@@ -489,25 +695,28 @@ export default function Inventory() {
         </TabsContent>
 
         {/* ─── STOCK LIST TABS ─── */}
-        <TabsContent value={activeTab === "scan" ? "__never__" : activeTab} className="mt-0">
+        <TabsContent value={activeTab === "scan" || activeTab === "summary" ? "__never__" : activeTab} className="mt-0">
           {/* Search bar */}
           <div className="mb-3 flex gap-2">
             <div className="relative flex-1">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
               <Input
                 placeholder="Mahsulot nomi yoki SKU bo'yicha qidirish..."
-                value={inventorySearch}
-                onChange={(e) => setInventorySearch(e.target.value)}
-                onKeyDown={(e) => e.key === "Escape" && setInventorySearch("")}
+                value={inventorySearchInput}
+                onChange={(e) => setInventorySearchInput(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") setInventorySearch(inventorySearchInput);
+                  if (e.key === "Escape") { setInventorySearchInput(""); setInventorySearch(""); }
+                }}
                 className="pl-9 pr-9"
               />
-              {inventorySearch && (
-                <button onClick={() => setInventorySearch("")} className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground">
+              {inventorySearchInput && (
+                <button onClick={() => { setInventorySearchInput(""); setInventorySearch(""); }} className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground">
                   <X className="h-4 w-4" />
                 </button>
               )}
             </div>
-            <Button variant="outline" className="shrink-0" onClick={() => setInventorySearch(inventorySearch)}>
+            <Button variant="outline" className="shrink-0" onClick={() => setInventorySearch(inventorySearchInput)}>
               <Search className="h-4 w-4 mr-1.5" /> Qidirish
             </Button>
           </div>
@@ -580,7 +789,7 @@ export default function Inventory() {
       </Tabs>
 
       {/* ─── MOVEMENT HISTORY (admin only) ─── */}
-      {activeTab !== "scan" && isAdmin && (
+      {activeTab !== "scan" && activeTab !== "summary" && isAdmin && (
         <div className="mt-8">
           <div className="flex flex-col sm:flex-row sm:items-center gap-3 mb-4">
             <h2 className="text-xl font-bold font-display text-foreground flex items-center gap-2 flex-1">
@@ -615,18 +824,21 @@ export default function Inventory() {
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
               <Input
                 placeholder="Mahsulot, ta'minotchi yoki qabul qiluvchi bo'yicha qidirish..."
-                value={movementsSearch}
-                onChange={(e) => setMovementsSearch(e.target.value)}
-                onKeyDown={(e) => e.key === "Escape" && setMovementsSearch("")}
+                value={movementsSearchInput}
+                onChange={(e) => setMovementsSearchInput(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") setMovementsSearch(movementsSearchInput);
+                  if (e.key === "Escape") { setMovementsSearchInput(""); setMovementsSearch(""); }
+                }}
                 className="pl-9 pr-9"
               />
-              {movementsSearch && (
-                <button onClick={() => setMovementsSearch("")} className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground">
+              {movementsSearchInput && (
+                <button onClick={() => { setMovementsSearchInput(""); setMovementsSearch(""); }} className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground">
                   <X className="h-4 w-4" />
                 </button>
               )}
             </div>
-            <Button variant="outline" className="shrink-0" onClick={() => setMovementsSearch(movementsSearch)}>
+            <Button variant="outline" className="shrink-0" onClick={() => setMovementsSearch(movementsSearchInput)}>
               <Search className="h-4 w-4 mr-1.5" /> Qidirish
             </Button>
           </div>
