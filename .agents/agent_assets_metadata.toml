@@ -12,3 +12,9 @@ id = "FqmI-w7beFcxN1zA1dQpn"
 uri = "file://distrihub_database.tar.gz"
 type = "unspecified"
 title = "DistriHub — To'liq ma'lumotlar bazasi (SQL + CSV)"
+
+[[outputs]]
+id = "o9IEsSPJZVCRybdQtIczj"
+uri = "file://distrihub_database.zip"
+type = "unspecified"
+title = "DistriHub — To'liq ma'lumotlar bazasi (ZIP)"
