@@ -6,3 +6,9 @@ id = "wlE9FmRE-EiIxcZCik5Kz"
 uri = "file://distrihub_data.tar.gz"
 type = "unspecified"
 title = "DistriHub — Barcha ma'lumotlar (CSV)"
+
+[[outputs]]
+id = "FqmI-w7beFcxN1zA1dQpn"
+uri = "file://distrihub_database.tar.gz"
+type = "unspecified"
+title = "DistriHub — To'liq ma'lumotlar bazasi (SQL + CSV)"
