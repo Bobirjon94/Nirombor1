@@ -38,15 +38,34 @@ export default function MyOrders() {
   });
 
   const USD_RATE = Number(localStorage.getItem("usd_rate") || "12700");
-  const formatCurrency = (val: number) => {
-    if (!val) return "—";
-    if (val > 1000) return `${Math.round(val).toLocaleString("uz-UZ")} so'm`;
-    return `$${val.toFixed(2)}`;
+
+  const formatCurrency = (val: number, currency?: string) => {
+    if (val === null || val === undefined) return "—";
+    const cur = (currency || "").toUpperCase();
+    if (cur === "UZS") return `${Math.round(val).toLocaleString("uz-UZ")} so'm`;
+    if (cur === "USD") return `$${val.toFixed(2)}`;
+    // fallback heuristic when currency unknown
+    return val > 1000 ? `${Math.round(val).toLocaleString("uz-UZ")} so'm` : `$${val.toFixed(2)}`;
   };
-  const formatCurrencyFull = (val: number) => {
-    if (!val) return "—";
-    if (val > 1000) return `${Math.round(val).toLocaleString("uz-UZ")} so'm`;
-    return `$${val.toFixed(2)} ≈ ${Math.round(val * USD_RATE).toLocaleString("uz-UZ")} so'm`;
+
+  const formatCurrencyFull = (val: number, currency?: string) => {
+    if (val === null || val === undefined) return "—";
+    const cur = (currency || "").toUpperCase();
+    if (cur === "UZS") return `${Math.round(val).toLocaleString("uz-UZ")} so'm`;
+    if (cur === "USD") return `$${val.toFixed(2)} ≈ ${Math.round(val * USD_RATE).toLocaleString("uz-UZ")} so'm`;
+    // fallback heuristic
+    return val > 1000
+      ? `${Math.round(val).toLocaleString("uz-UZ")} so'm`
+      : `$${val.toFixed(2)} ≈ ${Math.round(val * USD_RATE).toLocaleString("uz-UZ")} so'm`;
+  };
+
+  // Detect dominant currency from order items for totals
+  const getOrderCurrency = (order: any): string | undefined => {
+    const items = order?.items || [];
+    if (items.length === 0) return undefined;
+    const currencies = items.map((i: any) => (i.currency || "").toUpperCase());
+    const allSame = currencies.every((c: string) => c === currencies[0]);
+    return allSame ? currencies[0] : undefined;
   };
 
   const getStatusColor = (status: string) => {
@@ -132,7 +151,7 @@ export default function MyOrders() {
                 <div className="flex items-center w-full sm:w-auto justify-between sm:justify-end gap-6 sm:gap-8 border-t sm:border-t-0 border-border pt-4 sm:pt-0">
                   <div className="text-left sm:text-right">
                     <p className="text-xs text-muted-foreground mb-0.5">{order.items?.length || 0} mahsulotlar</p>
-                    <p className="font-display font-bold text-xl text-primary">{formatCurrency(order.total)}</p>
+                    <p className="font-display font-bold text-xl text-primary">{formatCurrency(order.total, getOrderCurrency(order))}</p>
                   </div>
                   <ChevronRight className="h-5 w-5 text-muted-foreground group-hover:text-primary transition-colors" />
                 </div>
@@ -168,8 +187,8 @@ export default function MyOrders() {
                         <p className="text-xs text-muted-foreground font-mono">{item.sku}</p>
                       </div>
                       <div className="text-right">
-                        <p className="text-sm font-medium">{item.quantity} x {formatCurrency(item.unitPrice)}</p>
-                        <p className="font-bold text-primary">{formatCurrency(item.totalPrice)}</p>
+                        <p className="text-sm font-medium">{item.quantity} x {formatCurrency(item.unitPrice, item.currency)}</p>
+                        <p className="font-bold text-primary">{formatCurrency(item.totalPrice, item.currency)}</p>
                       </div>
                     </div>
                   ))}
@@ -179,17 +198,17 @@ export default function MyOrders() {
               <div className="bg-card border border-border p-4 rounded-xl space-y-2">
                 <div className="flex justify-between text-sm">
                   <span className="text-muted-foreground">Yig'indi</span>
-                  <span>{formatCurrency(selectedOrder.subtotal)}</span>
+                  <span>{formatCurrency(selectedOrder.subtotal, getOrderCurrency(selectedOrder))}</span>
                 </div>
                 {selectedOrder.discount > 0 && (
                   <div className="flex justify-between text-sm text-emerald-600">
                     <span>Chegirma</span>
-                    <span>-{formatCurrency(selectedOrder.discount)}</span>
+                    <span>-{formatCurrency(selectedOrder.discount, getOrderCurrency(selectedOrder))}</span>
                   </div>
                 )}
                 <div className="flex justify-between font-bold text-lg pt-2 border-t border-border mt-2">
                   <span>Jami to'lov</span>
-                  <span className="text-primary">{formatCurrencyFull(selectedOrder.total)}</span>
+                  <span className="text-primary">{formatCurrencyFull(selectedOrder.total, getOrderCurrency(selectedOrder))}</span>
                 </div>
               </div>
 
