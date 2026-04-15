@@ -102,7 +102,7 @@ router.put("/users/:id", requireRole("admin"), async (req, res): Promise<void> =
   const raw = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
   const id = parseInt(raw, 10);
 
-  const { name, email, phone, isActive, shopId } = req.body;
+  const { name, email, phone, isActive, shopId, password } = req.body;
 
   // Enforce 1 user per shop (excluding this user)
   if (shopId) {
@@ -119,8 +119,13 @@ router.put("/users/:id", requireRole("admin"), async (req, res): Promise<void> =
     }
   }
 
+  const updateFields: Record<string, any> = { name, email, phone, isActive, shopId: shopId ? parseInt(shopId) : null };
+  if (password && password.trim().length > 0) {
+    updateFields.password = password.trim();
+  }
+
   const [user] = await db.update(usersTable)
-    .set({ name, email, phone, isActive, shopId: shopId ? parseInt(shopId) : null })
+    .set(updateFields)
     .where(eq(usersTable.id, id))
     .returning(userSelect);
 

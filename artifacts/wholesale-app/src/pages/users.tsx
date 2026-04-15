@@ -44,7 +44,7 @@ export default function Users() {
   const [isEditOpen, setIsEditOpen] = useState(false);
   const [selectedUser, setSelectedUser] = useState<any>(null);
 
-  const emptyForm = { username: "", password: "", name: "", email: "", role: "", phone: "", isActive: true, shopId: "" };
+  const emptyForm = { username: "", password: "", name: "", email: "", role: "", phone: "", isActive: true, shopId: "", newPassword: "" };
   const [formData, setFormData] = useState({ ...emptyForm });
 
   const queryClient = useQueryClient();
@@ -119,6 +119,7 @@ export default function Users() {
         phone: formData.phone || undefined,
         isActive: formData.isActive,
         shopId: (selectedUser.role === "shop" && formData.shopId) ? parseInt(formData.shopId) as any : (formData.shopId === "" ? null : undefined),
+        ...(formData.newPassword.trim() ? { password: formData.newPassword.trim() } : {}),
       } as any,
     });
   };
@@ -135,6 +136,7 @@ export default function Users() {
       shopId: user.shopId ? String(user.shopId) : "",
       username: user.username,
       password: "",
+      newPassword: "",
     });
     setIsEditOpen(true);
   };
@@ -395,6 +397,23 @@ export default function Users() {
             <div className="space-y-2">
               <Label>Telefon</Label>
               <Input value={formData.phone} onChange={(e) => setFormData({ ...formData, phone: e.target.value })} />
+            </div>
+
+            <div className="space-y-2 rounded-xl border border-blue-200 bg-blue-50 dark:bg-blue-900/20 p-3">
+              <Label className="flex items-center gap-2 text-blue-800 dark:text-blue-300 font-semibold text-sm">
+                🔑 Parolni yangilash
+              </Label>
+              <Input
+                type="password"
+                placeholder="Bo'sh qoldiring — parol o'zgarmaydi"
+                value={formData.newPassword}
+                onChange={(e) => setFormData({ ...formData, newPassword: e.target.value })}
+                autoComplete="new-password"
+                className="bg-white dark:bg-background"
+              />
+              <p className="text-xs text-blue-600 dark:text-blue-400">
+                Yangi parol kiritsangiz, foydalanuvchi keyingi kirishda shu paroldan foydalanadi.
+              </p>
             </div>
 
             {/* Shop assignment for shop-role users */}
