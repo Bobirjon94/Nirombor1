@@ -491,19 +491,25 @@ export default function Inventory() {
         {/* ─── STOCK LIST TABS ─── */}
         <TabsContent value={activeTab === "scan" ? "__never__" : activeTab} className="mt-0">
           {/* Search bar */}
-          <div className="mb-3 relative">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
-            <Input
-              placeholder="Mahsulot nomi yoki SKU bo'yicha qidirish..."
-              value={inventorySearch}
-              onChange={(e) => setInventorySearch(e.target.value)}
-              className="pl-9 pr-9"
-            />
-            {inventorySearch && (
-              <button onClick={() => setInventorySearch("")} className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground">
-                <X className="h-4 w-4" />
-              </button>
-            )}
+          <div className="mb-3 flex gap-2">
+            <div className="relative flex-1">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
+              <Input
+                placeholder="Mahsulot nomi yoki SKU bo'yicha qidirish..."
+                value={inventorySearch}
+                onChange={(e) => setInventorySearch(e.target.value)}
+                onKeyDown={(e) => e.key === "Escape" && setInventorySearch("")}
+                className="pl-9 pr-9"
+              />
+              {inventorySearch && (
+                <button onClick={() => setInventorySearch("")} className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground">
+                  <X className="h-4 w-4" />
+                </button>
+              )}
+            </div>
+            <Button variant="outline" className="shrink-0" onClick={() => setInventorySearch(inventorySearch)}>
+              <Search className="h-4 w-4 mr-1.5" /> Qidirish
+            </Button>
           </div>
           <Card className="border-none shadow-md shadow-black/5 overflow-hidden">
             <div className="overflow-x-auto">
@@ -604,19 +610,25 @@ export default function Inventory() {
             </div>
           </div>
           {/* Movements search */}
-          <div className="mb-3 relative">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
-            <Input
-              placeholder="Mahsulot, ta'minotchi yoki qabul qiluvchi bo'yicha qidirish..."
-              value={movementsSearch}
-              onChange={(e) => setMovementsSearch(e.target.value)}
-              className="pl-9 pr-9"
-            />
-            {movementsSearch && (
-              <button onClick={() => setMovementsSearch("")} className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground">
-                <X className="h-4 w-4" />
-              </button>
-            )}
+          <div className="mb-3 flex gap-2">
+            <div className="relative flex-1">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
+              <Input
+                placeholder="Mahsulot, ta'minotchi yoki qabul qiluvchi bo'yicha qidirish..."
+                value={movementsSearch}
+                onChange={(e) => setMovementsSearch(e.target.value)}
+                onKeyDown={(e) => e.key === "Escape" && setMovementsSearch("")}
+                className="pl-9 pr-9"
+              />
+              {movementsSearch && (
+                <button onClick={() => setMovementsSearch("")} className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground">
+                  <X className="h-4 w-4" />
+                </button>
+              )}
+            </div>
+            <Button variant="outline" className="shrink-0" onClick={() => setMovementsSearch(movementsSearch)}>
+              <Search className="h-4 w-4 mr-1.5" /> Qidirish
+            </Button>
           </div>
           <Card className="border-none shadow-md shadow-black/5 overflow-hidden">
             <div className="overflow-x-auto">

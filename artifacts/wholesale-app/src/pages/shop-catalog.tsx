@@ -16,6 +16,27 @@ interface CartItem {
   quantity: number;
 }
 
+const USD_RATE = Number(localStorage.getItem("usd_rate") || "12700");
+
+function fmtPrice(amount: number, currency?: string): string {
+  if (!currency || currency === "USD") {
+    return `$${amount.toFixed(2)}`;
+  }
+  return `${Math.round(amount).toLocaleString("uz-UZ")} so'm`;
+}
+
+function fmtUzs(amount: number, currency?: string): string | null {
+  if (!currency || currency === "USD") {
+    return `≈ ${Math.round(amount * USD_RATE).toLocaleString("uz-UZ")} so'm`;
+  }
+  return null;
+}
+
+function priceInUzs(amount: number, currency?: string): number {
+  if (!currency || currency === "USD") return amount * USD_RATE;
+  return amount;
+}
+
 export default function ShopCatalog() {
   const [search, setSearch] = useState("");
   const { data: productsData, isLoading } = useListProducts({ search });
@@ -62,9 +83,28 @@ export default function ShopCatalog() {
     setCart(prev => prev.filter(i => i.product.id !== productId));
   };
 
-  const cartTotal = useMemo(() => {
-    return cart.reduce((total, item) => total + (item.product.wholesalePrice * item.quantity), 0);
+  const cartTotalUzs = useMemo(() => {
+    return cart.reduce((total, item) =>
+      total + priceInUzs(item.product.wholesalePrice, item.product.currency) * item.quantity, 0);
   }, [cart]);
+
+  const cartAllSameCurrency = useMemo(() => {
+    if (cart.length === 0) return null;
+    const c = cart[0].product.currency || "USD";
+    return cart.every(i => (i.product.currency || "USD") === c) ? c : null;
+  }, [cart]);
+
+  const cartTotalDisplay = useMemo(() => {
+    if (cartAllSameCurrency === "UZS") {
+      return `${Math.round(cartTotalUzs).toLocaleString("uz-UZ")} so'm`;
+    }
+    const usd = cart.reduce((t, i) => {
+      const c = i.product.currency || "USD";
+      const usdPrice = c === "USD" ? i.product.wholesalePrice : i.product.wholesalePrice / USD_RATE;
+      return t + usdPrice * i.quantity;
+    }, 0);
+    return `$${usd.toFixed(2)}`;
+  }, [cart, cartTotalUzs, cartAllSameCurrency]);
 
   const handleCheckout = () => {
     if (!user?.shopId) {
@@ -133,7 +173,12 @@ export default function ShopCatalog() {
                       </div>
                       <div className="flex-1">
                         <h4 className="font-semibold text-sm line-clamp-1">{item.product.name}</h4>
-                        <p className="text-primary font-bold text-sm">${item.product.wholesalePrice.toFixed(2)}</p>
+                        <div>
+                          <p className="text-primary font-bold text-sm">{fmtPrice(item.product.wholesalePrice, item.product.currency)}</p>
+                          {fmtUzs(item.product.wholesalePrice, item.product.currency) && (
+                            <p className="text-xs text-muted-foreground">{fmtUzs(item.product.wholesalePrice, item.product.currency)}</p>
+                          )}
+                        </div>
                         
                         <div className="flex items-center justify-between mt-2">
                           <div className="flex items-center gap-2 bg-background border border-border rounded-lg p-0.5">
@@ -155,7 +200,12 @@ export default function ShopCatalog() {
                 <div className="border-t border-border pt-4 mt-auto">
                   <div className="flex justify-between items-center mb-4">
                     <span className="font-semibold text-muted-foreground">Jami</span>
-                    <span className="text-xl font-bold font-display">${cartTotal.toFixed(2)}</span>
+                    <div className="text-right">
+                      <div className="text-xl font-bold font-display">{cartTotalDisplay}</div>
+                      {cartAllSameCurrency !== "UZS" && (
+                        <div className="text-xs text-muted-foreground">≈ {Math.round(cartTotalUzs).toLocaleString("uz-UZ")} so'm</div>
+                      )}
+                    </div>
                   </div>
                   <Button 
                     className="w-full h-12 rounded-xl text-lg font-semibold bg-primary hover:bg-primary/90 shadow-lg shadow-primary/20"
@@ -206,11 +256,21 @@ export default function ShopCatalog() {
                 
                 <div className="flex items-end justify-between mt-auto pt-4 border-t border-border/50">
                   <div>
-                    <p className="text-xs text-muted-foreground line-through decoration-muted-foreground/50">Chakana: ${product.unitPrice.toFixed(2)}</p>
-                    <p className="text-2xl font-display font-bold text-primary">${product.wholesalePrice.toFixed(2)}</p>
+                    <p className="text-xs text-muted-foreground line-through decoration-muted-foreground/50">
+                      Chakana: {fmtPrice(product.unitPrice, product.currency)}
+                    </p>
+                    <p className="text-2xl font-display font-bold text-primary">
+                      {fmtPrice(product.wholesalePrice, product.currency)}
+                    </p>
+                    {fmtUzs(product.wholesalePrice, product.currency) && (
+                      <p className="text-xs text-muted-foreground mt-0.5">
+                        {fmtUzs(product.wholesalePrice, product.currency)}
+                      </p>
+                    )}
                   </div>
                   <div className="text-right">
                     <p className="text-xs text-muted-foreground mb-1">Zaxira: {product.stockQuantity}</p>
+                    <p className="text-xs font-mono text-muted-foreground/70">{product.currency || "USD"}</p>
                   </div>
                 </div>
               </CardContent>
