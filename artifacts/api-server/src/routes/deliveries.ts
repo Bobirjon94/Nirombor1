@@ -1,7 +1,8 @@
 import { Router, type IRouter } from "express";
 import { eq, count, sql, inArray } from "drizzle-orm";
-import { db, deliveriesTable, ordersTable, shopsTable, usersTable } from "@workspace/db";
+import { db, deliveriesTable, ordersTable, shopsTable, usersTable, orderItemsTable } from "@workspace/db";
 import { requireAuth, requireRole } from "../middlewares/auth";
+import { notifyDriver } from "../lib/telegram";
 
 const router: IRouter = Router();
 
@@ -225,6 +226,22 @@ router.post("/deliveries/:id/assign", requireRole("admin"), async (req, res): Pr
   if (!delivery) {
     res.status(404).json({ message: "Delivery not found" });
     return;
+  }
+
+  // Telegram notification to the assigned driver
+  if (driverId) {
+    try {
+      const [driver] = await db.select({ telegramChatId: usersTable.telegramChatId })
+        .from(usersTable).where(eq(usersTable.id, Number(driverId)));
+      const [order] = await db.select().from(ordersTable).where(eq(ordersTable.id, delivery.orderId));
+      const itemRows = order ? await db.select().from(orderItemsTable).where(eq(orderItemsTable.orderId, order.id)) : [];
+      await notifyDriver(driver?.telegramChatId, {
+        orderNumber: delivery.orderNumber ?? String(id),
+        shopName: delivery.shopName ?? "",
+        shopAddress: delivery.shopAddress ?? "",
+        itemCount: itemRows.length,
+      });
+    } catch { /* never crash on notification errors */ }
   }
 
   res.json(delivery);

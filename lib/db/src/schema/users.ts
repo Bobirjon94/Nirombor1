@@ -10,6 +10,7 @@ export const usersTable = pgTable("users", {
   email: text("email").notNull(),
   role: text("role", { enum: ["admin", "shop", "agent", "delivery"] }).notNull(),
   phone: text("phone"),
+  telegramChatId: text("telegram_chat_id"),
   isActive: boolean("is_active").notNull().default(true),
   shopId: integer("shop_id"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),

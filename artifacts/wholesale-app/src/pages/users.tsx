@@ -44,7 +44,7 @@ export default function Users() {
   const [isEditOpen, setIsEditOpen] = useState(false);
   const [selectedUser, setSelectedUser] = useState<any>(null);
 
-  const emptyForm = { username: "", password: "", name: "", email: "", role: "", phone: "", isActive: true, shopId: "", newPassword: "" };
+  const emptyForm = { username: "", password: "", name: "", email: "", role: "", phone: "", telegramChatId: "", isActive: true, shopId: "", newPassword: "" };
   const [formData, setFormData] = useState({ ...emptyForm });
 
   const queryClient = useQueryClient();
@@ -117,6 +117,7 @@ export default function Users() {
         name: formData.name,
         email: formData.email,
         phone: formData.phone || undefined,
+        telegramChatId: formData.telegramChatId || undefined,
         isActive: formData.isActive,
         shopId: (selectedUser.role === "shop" && formData.shopId) ? parseInt(formData.shopId) as any : (formData.shopId === "" ? null : undefined),
         ...(formData.newPassword.trim() ? { password: formData.newPassword.trim() } : {}),
@@ -131,6 +132,7 @@ export default function Users() {
       name: user.name,
       email: user.email || "",
       phone: user.phone || "",
+      telegramChatId: user.telegramChatId || "",
       isActive: user.isActive,
       role: user.role,
       shopId: user.shopId ? String(user.shopId) : "",
@@ -397,6 +399,21 @@ export default function Users() {
             <div className="space-y-2">
               <Label>Telefon</Label>
               <Input value={formData.phone} onChange={(e) => setFormData({ ...formData, phone: e.target.value })} />
+            </div>
+
+            <div className="space-y-2 rounded-xl border border-sky-200 bg-sky-50 dark:bg-sky-900/20 p-3">
+              <Label className="flex items-center gap-2 text-sky-800 dark:text-sky-300 font-semibold text-sm">
+                ✈️ Telegram Chat ID
+              </Label>
+              <Input
+                placeholder="Masalan: 123456789"
+                value={formData.telegramChatId}
+                onChange={(e) => setFormData({ ...formData, telegramChatId: e.target.value })}
+                className="bg-white dark:bg-background font-mono"
+              />
+              <p className="text-xs text-sky-700 dark:text-sky-400">
+                Foydalanuvchi @DistriHubNotifyBot botini ishga tushirib, /start buyrug'ini yuborsin va ularga chat ID ni ko'rsating.
+              </p>
             </div>
 
             <div className="space-y-2 rounded-xl border border-blue-200 bg-blue-50 dark:bg-blue-900/20 p-3">

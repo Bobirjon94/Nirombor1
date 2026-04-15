@@ -2,6 +2,7 @@ import { Router, type IRouter } from "express";
 import { eq, and, count, sql, gte, lte } from "drizzle-orm";
 import { db, ordersTable, orderItemsTable, productsTable, shopsTable, usersTable, inventoryTable, stockMovementsTable, deliveriesTable, promotionsTable } from "@workspace/db";
 import { requireAuth, requireRole } from "../middlewares/auth";
+import { notifyDriver, notifyWarehouse } from "../lib/telegram";
 
 const router: IRouter = Router();
 
@@ -248,6 +249,39 @@ router.post("/orders/:id/approve", requireRole("admin"), async (req, res): Promi
   }
 
   const result = await getOrderWithItems(id);
+
+  // ── Telegram notifications ──────────────────────────────────────
+  try {
+    const [shop] = await db.select().from(shopsTable).where(eq(shopsTable.id, order.shopId));
+    const itemCount = items.length;
+    const totalAmount = parseFloat(String(order.total ?? 0));
+
+    // Notify all admin users (warehouse / ombor staff)
+    const admins = await db.select({ telegramChatId: usersTable.telegramChatId })
+      .from(usersTable).where(eq(usersTable.role, "admin"));
+    for (const admin of admins) {
+      await notifyWarehouse(admin.telegramChatId, {
+        orderNumber: order.orderNumber ?? String(id),
+        shopName: shop?.name ?? "",
+        itemCount,
+        total: totalAmount,
+      });
+    }
+
+    // Notify the assigned driver
+    if (driverId) {
+      const [driver] = await db.select({ telegramChatId: usersTable.telegramChatId })
+        .from(usersTable).where(eq(usersTable.id, Number(driverId)));
+      await notifyDriver(driver?.telegramChatId, {
+        orderNumber: order.orderNumber ?? String(id),
+        shopName: shop?.name ?? "",
+        shopAddress: shop?.address ?? "",
+        itemCount,
+      });
+    }
+  } catch { /* notifications must never crash the main response */ }
+  // ───────────────────────────────────────────────────────────────
+
   res.json(result);
 });
 

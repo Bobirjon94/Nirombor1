@@ -13,6 +13,7 @@ const userSelect = {
   email: usersTable.email,
   role: usersTable.role,
   phone: usersTable.phone,
+  telegramChatId: usersTable.telegramChatId,
   isActive: usersTable.isActive,
   shopId: usersTable.shopId,
   shopName: shopsTable.name,
@@ -102,7 +103,7 @@ router.put("/users/:id", requireRole("admin"), async (req, res): Promise<void> =
   const raw = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
   const id = parseInt(raw, 10);
 
-  const { name, email, phone, isActive, shopId, password } = req.body;
+  const { name, email, phone, isActive, shopId, password, telegramChatId } = req.body;
 
   // Enforce 1 user per shop (excluding this user)
   if (shopId) {
@@ -119,7 +120,12 @@ router.put("/users/:id", requireRole("admin"), async (req, res): Promise<void> =
     }
   }
 
-  const updateFields: Record<string, any> = { name, email, phone, isActive, shopId: shopId ? parseInt(shopId) : null };
+  const updateFields: Record<string, any> = {
+    name, email, phone, isActive,
+    shopId: shopId ? parseInt(shopId) : null,
+    telegramChatId: telegramChatId !== undefined ? (telegramChatId || null) : undefined,
+  };
+  if (updateFields.telegramChatId === undefined) delete updateFields.telegramChatId;
   if (password && password.trim().length > 0) {
     updateFields.password = password.trim();
   }
