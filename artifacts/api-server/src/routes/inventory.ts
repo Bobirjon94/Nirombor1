@@ -110,7 +110,7 @@ router.get("/inventory/scan/:sku", requireAuth, async (req, res): Promise<void> 
 
 // Scan-based stock movement: add or remove stock by SKU
 router.post("/inventory/scan", requireRole("admin"), async (req, res): Promise<void> => {
-  const { sku, mode, units, boxes } = req.body;
+  const { sku, mode, units, boxes, counterparty } = req.body;
   // mode: "in" | "out"
   // units: number of individual units
   // boxes: number of boxes (multiplied by packSize on the server)
@@ -160,6 +160,7 @@ router.post("/inventory/scan", requireRole("admin"), async (req, res): Promise<v
     type: mode,
     quantity: totalUnits,
     reason: `Skanerdan: ${mode === "in" ? "Qabul" : "Chiqim"} — ${totalUnits} ${product.unit}${boxDesc}`,
+    counterparty: counterparty || null,
   });
 
   res.json({
@@ -183,9 +184,11 @@ router.get("/inventory/movements", requireAuth, async (req, res): Promise<void> 
       id: stockMovementsTable.id,
       productId: stockMovementsTable.productId,
       productName: productsTable.name,
+      sku: productsTable.sku,
       type: stockMovementsTable.type,
       quantity: stockMovementsTable.quantity,
       reason: stockMovementsTable.reason,
+      counterparty: stockMovementsTable.counterparty,
       orderId: stockMovementsTable.orderId,
       createdAt: stockMovementsTable.createdAt,
     })

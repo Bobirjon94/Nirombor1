@@ -70,6 +70,10 @@ export default function Inventory() {
   const [manualSearch, setManualSearch] = useState("");
 
   const [exporting, setExporting] = useState<"pdf" | "excel" | null>(null);
+  const [inventorySearch, setInventorySearch] = useState("");
+  const [counterparty, setCounterparty] = useState("");
+  const [movementTypeFilter, setMovementTypeFilter] = useState<"all" | "in" | "out" | "adjustment">("all");
+  const [movementsSearch, setMovementsSearch] = useState("");
   const scanInputRef = useRef<HTMLInputElement>(null);
   const queryClient = useQueryClient();
   const { toast } = useToast();
@@ -164,7 +168,7 @@ export default function Inventory() {
       const res = await fetch(`${API_BASE}/inventory/scan`, {
         method: "POST",
         headers: getHeaders(),
-        body: JSON.stringify({ sku: scannedProduct.sku, mode: scanMode, units, boxes }),
+        body: JSON.stringify({ sku: scannedProduct.sku, mode: scanMode, units, boxes, counterparty: counterparty.trim() || undefined }),
       });
       if (!res.ok) {
         const err = await res.json();
@@ -174,6 +178,7 @@ export default function Inventory() {
         setLastResult(result);
         setShowSuccess(true);
         setScannedProduct(null);
+        setCounterparty("");
         queryClient.invalidateQueries({ queryKey: getListInventoryQueryKey() });
         queryClient.invalidateQueries({ queryKey: getListStockMovementsQueryKey() });
         setTimeout(() => {
@@ -205,12 +210,12 @@ export default function Inventory() {
         },
         {
           name: "Harakatlar",
-          headers: ["Sana", "Mahsulot", "SKU", "Harakat", "Miqdor", "Sabab"],
+          headers: ["Sana", "Mahsulot", "SKU", "Harakat", "Miqdor", "Ta'minotchi / Qabul qiluvchi", "Sabab"],
           rows: movements.map((m: any) => [
             m.createdAt ? new Date(m.createdAt).toLocaleDateString("uz-UZ") : "",
             m.productName ?? "", m.sku ?? "",
-            m.type === "in" ? "Kirdi" : m.type === "out" ? "Chiqdi" : m.type ?? "",
-            m.quantity ?? 0, m.reason ?? "",
+            m.type === "in" ? "Kirim" : m.type === "out" ? "Chiqim" : "Sozlash",
+            m.quantity ?? 0, m.counterparty ?? "", m.reason ?? "",
           ]),
         },
       ]);
@@ -446,6 +451,17 @@ export default function Inventory() {
                     />
                   </div>
 
+                  <div className="space-y-1.5">
+                    <Label className={scanMode === "in" ? "text-emerald-700" : "text-rose-700"}>
+                      {scanMode === "in" ? "Ta'minotchi (yetkazib beruvchi)" : "Qabul qiluvchi (do'kon / agent / boshqa)"}
+                    </Label>
+                    <Input
+                      placeholder={scanMode === "in" ? "masalan: Samarqand ombori, Rahimov OOO..." : "masalan: Do'kon nomi, Agent ismi..."}
+                      value={counterparty}
+                      onChange={(e) => setCounterparty(e.target.value)}
+                    />
+                  </div>
+
                   {(boxes > 0 || units > 0) && (
                     <p className="text-sm text-muted-foreground bg-muted/50 rounded px-3 py-1.5">
                       Jami: <strong>{boxes * scannedProduct.packSize + units} {scannedProduct.unit}</strong>
@@ -474,6 +490,21 @@ export default function Inventory() {
 
         {/* ─── STOCK LIST TABS ─── */}
         <TabsContent value={activeTab === "scan" ? "__never__" : activeTab} className="mt-0">
+          {/* Search bar */}
+          <div className="mb-3 relative">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
+            <Input
+              placeholder="Mahsulot nomi yoki SKU bo'yicha qidirish..."
+              value={inventorySearch}
+              onChange={(e) => setInventorySearch(e.target.value)}
+              className="pl-9 pr-9"
+            />
+            {inventorySearch && (
+              <button onClick={() => setInventorySearch("")} className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground">
+                <X className="h-4 w-4" />
+              </button>
+            )}
+          </div>
           <Card className="border-none shadow-md shadow-black/5 overflow-hidden">
             <div className="overflow-x-auto">
               <table className="w-full text-sm text-left">
@@ -492,15 +523,23 @@ export default function Inventory() {
                     <tr>
                       <td colSpan={isAdmin ? 6 : 4} className="px-6 py-8 text-center text-muted-foreground">Zaxira yuklanmoqda...</td>
                     </tr>
-                  ) : inventory.length === 0 ? (
-                    <tr>
-                      <td colSpan={isAdmin ? 6 : 4} className="px-6 py-12 text-center text-muted-foreground">
-                        <Package className="h-10 w-10 mx-auto mb-3 opacity-20" />
-                        <p>Zaxira mahsulotlari topilmadi.</p>
-                      </td>
-                    </tr>
-                  ) : (
-                    inventory.map((item: any) => (
+                  ) : (() => {
+                    const q = inventorySearch.toLowerCase().trim();
+                    const filtered = q
+                      ? inventory.filter((item: any) =>
+                          (item.productName ?? "").toLowerCase().includes(q) ||
+                          (item.sku ?? "").toLowerCase().includes(q)
+                        )
+                      : inventory;
+                    if (filtered.length === 0) return (
+                      <tr>
+                        <td colSpan={isAdmin ? 6 : 4} className="px-6 py-12 text-center text-muted-foreground">
+                          <Package className="h-10 w-10 mx-auto mb-3 opacity-20" />
+                          <p>{q ? `"${inventorySearch}" bo'yicha natija topilmadi.` : "Zaxira mahsulotlari topilmadi."}</p>
+                        </td>
+                      </tr>
+                    );
+                    return filtered.map((item: any) => (
                       <tr key={item.id} className={`hover:bg-muted/30 transition-colors ${item.isLowStock ? "bg-red-50/50 dark:bg-red-900/10" : ""}`}>
                         <td className="px-6 py-3 font-medium">{item.productName}</td>
                         <td className="px-6 py-3 font-mono text-xs text-muted-foreground">{item.sku}</td>
@@ -525,8 +564,8 @@ export default function Inventory() {
                           </td>
                         )}
                       </tr>
-                    ))
-                  )}
+                    ));
+                  })()}
                 </tbody>
               </table>
             </div>
@@ -537,54 +576,122 @@ export default function Inventory() {
       {/* ─── MOVEMENT HISTORY (admin only) ─── */}
       {activeTab !== "scan" && isAdmin && (
         <div className="mt-8">
-          <h2 className="text-xl font-bold font-display text-foreground mb-4 flex items-center gap-2">
-            <History className="h-5 w-5" /> Harakat tarixi
-          </h2>
+          <div className="flex flex-col sm:flex-row sm:items-center gap-3 mb-4">
+            <h2 className="text-xl font-bold font-display text-foreground flex items-center gap-2 flex-1">
+              <History className="h-5 w-5" /> Harakat tarixi
+              {!movementsLoading && (
+                <span className="text-sm font-normal text-muted-foreground ml-1">({movements.length} ta)</span>
+              )}
+            </h2>
+            {/* Type filter */}
+            <div className="flex gap-1.5 flex-wrap">
+              {(["all", "in", "out", "adjustment"] as const).map((t) => (
+                <button
+                  key={t}
+                  onClick={() => setMovementTypeFilter(t)}
+                  className={`px-3 py-1 text-xs rounded-full border font-medium transition-colors ${
+                    movementTypeFilter === t
+                      ? t === "in" ? "bg-emerald-600 text-white border-emerald-600"
+                        : t === "out" ? "bg-blue-600 text-white border-blue-600"
+                        : t === "adjustment" ? "bg-amber-600 text-white border-amber-600"
+                        : "bg-foreground text-background border-foreground"
+                      : "bg-background text-muted-foreground border-border hover:border-foreground"
+                  }`}
+                >
+                  {t === "all" ? "Barchasi" : t === "in" ? "▼ Kirim" : t === "out" ? "▲ Chiqim" : "⚙ Sozlash"}
+                </button>
+              ))}
+            </div>
+          </div>
+          {/* Movements search */}
+          <div className="mb-3 relative">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
+            <Input
+              placeholder="Mahsulot, ta'minotchi yoki qabul qiluvchi bo'yicha qidirish..."
+              value={movementsSearch}
+              onChange={(e) => setMovementsSearch(e.target.value)}
+              className="pl-9 pr-9"
+            />
+            {movementsSearch && (
+              <button onClick={() => setMovementsSearch("")} className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground">
+                <X className="h-4 w-4" />
+              </button>
+            )}
+          </div>
           <Card className="border-none shadow-md shadow-black/5 overflow-hidden">
             <div className="overflow-x-auto">
               <table className="w-full text-sm text-left">
                 <thead className="bg-muted/50 text-muted-foreground font-medium border-b border-border">
                   <tr>
-                    <th className="px-6 py-4">Sana</th>
-                    <th className="px-6 py-4">Mahsulot</th>
-                    <th className="px-6 py-4">Turi</th>
-                    <th className="px-6 py-4 text-right">Miqdor</th>
-                    <th className="px-6 py-4">Sabab</th>
+                    <th className="px-4 py-3">Sana</th>
+                    <th className="px-4 py-3">Mahsulot</th>
+                    <th className="px-4 py-3">Turi</th>
+                    <th className="px-4 py-3 text-right">Miqdor</th>
+                    <th className="px-4 py-3">Ta'minotchi / Qabul qiluvchi</th>
+                    <th className="px-4 py-3">Sabab / Izoh</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border bg-card">
                   {movementsLoading ? (
                     <tr>
-                      <td colSpan={5} className="px-6 py-8 text-center text-muted-foreground">Harakatlar yuklanmoqda...</td>
+                      <td colSpan={6} className="px-6 py-8 text-center text-muted-foreground">Harakatlar yuklanmoqda...</td>
                     </tr>
-                  ) : movements.length === 0 ? (
-                    <tr>
-                      <td colSpan={5} className="px-6 py-8 text-center text-muted-foreground">So'nggi harakatlar yo'q.</td>
-                    </tr>
-                  ) : (
-                    movements.slice(0, 10).map((movement: any) => (
+                  ) : (() => {
+                    const q = movementsSearch.toLowerCase().trim();
+                    const filtered = movements
+                      .filter((m: any) => movementTypeFilter === "all" || m.type === movementTypeFilter)
+                      .filter((m: any) => !q || (
+                        (m.productName ?? "").toLowerCase().includes(q) ||
+                        (m.counterparty ?? "").toLowerCase().includes(q) ||
+                        (m.reason ?? "").toLowerCase().includes(q) ||
+                        (m.sku ?? "").toLowerCase().includes(q)
+                      ));
+                    if (filtered.length === 0) return (
+                      <tr>
+                        <td colSpan={6} className="px-6 py-8 text-center text-muted-foreground">
+                          {q || movementTypeFilter !== "all" ? "Filtr bo'yicha natija topilmadi." : "So'nggi harakatlar yo'q."}
+                        </td>
+                      </tr>
+                    );
+                    return filtered.map((movement: any) => (
                       <tr key={movement.id} className="hover:bg-muted/30 transition-colors">
-                        <td className="px-6 py-4 text-muted-foreground">{format(new Date(movement.createdAt), "MMM dd, HH:mm")}</td>
-                        <td className="px-6 py-4 font-medium">{movement.productName}</td>
-                        <td className="px-6 py-4">
+                        <td className="px-4 py-3 text-muted-foreground whitespace-nowrap text-xs">
+                          {format(new Date(movement.createdAt), "dd.MM.yy HH:mm")}
+                        </td>
+                        <td className="px-4 py-3">
+                          <div className="font-medium leading-tight">{movement.productName}</div>
+                          {movement.sku && <div className="text-xs text-muted-foreground font-mono">{movement.sku}</div>}
+                        </td>
+                        <td className="px-4 py-3">
                           <Badge
                             variant="outline"
                             className={
-                              movement.type === "in" ? "bg-emerald-100 text-emerald-700" :
-                              movement.type === "out" ? "bg-blue-100 text-blue-700" :
-                              "bg-amber-100 text-amber-700"
+                              movement.type === "in" ? "bg-emerald-100 text-emerald-700 border-emerald-200" :
+                              movement.type === "out" ? "bg-blue-100 text-blue-700 border-blue-200" :
+                              "bg-amber-100 text-amber-700 border-amber-200"
                             }
                           >
-                            {movement.type === "in" ? "Qabul" : movement.type === "out" ? "Chiqim" : "Sozlash"}
+                            {movement.type === "in" ? "▼ Kirim" : movement.type === "out" ? "▲ Chiqim" : "⚙ Sozlash"}
                           </Badge>
                         </td>
-                        <td className={`px-6 py-4 text-right font-bold ${movement.type === "out" ? "text-red-600" : "text-emerald-600"}`}>
+                        <td className={`px-4 py-3 text-right font-bold tabular-nums ${movement.type === "out" ? "text-red-600" : "text-emerald-600"}`}>
                           {movement.type === "out" ? "-" : "+"}{movement.quantity}
                         </td>
-                        <td className="px-6 py-4 text-muted-foreground">{movement.reason || "-"}</td>
+                        <td className="px-4 py-3">
+                          {movement.counterparty ? (
+                            <span className={`text-xs font-semibold px-2 py-0.5 rounded-full ${movement.type === "in" ? "bg-emerald-50 text-emerald-700" : "bg-blue-50 text-blue-700"}`}>
+                              {movement.counterparty}
+                            </span>
+                          ) : (
+                            <span className="text-muted-foreground text-xs">—</span>
+                          )}
+                        </td>
+                        <td className="px-4 py-3 text-muted-foreground text-xs max-w-[180px] truncate" title={movement.reason ?? ""}>
+                          {movement.reason || "—"}
+                        </td>
                       </tr>
-                    ))
-                  )}
+                    ));
+                  })()}
                 </tbody>
               </table>
             </div>

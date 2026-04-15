@@ -16,6 +16,7 @@ export const stockMovementsTable = pgTable("stock_movements", {
   type: text("type", { enum: ["in", "out", "adjustment"] }).notNull(),
   quantity: integer("quantity").notNull(),
   reason: text("reason"),
+  counterparty: text("counterparty"),
   orderId: integer("order_id"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
