@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useAuth } from "@/lib/auth-context";
 import { useGetTopProducts, useGetTopShops, useGetSalesReport, useGetFinancialReport, useGetAgentPerformance } from "@workspace/api-client-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { BarChart, Bar, LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, PieChart, Pie, Cell } from 'recharts';
@@ -8,6 +9,8 @@ import { DollarSign, TrendingUp, ShoppingBag, Store, Users, Target, FileSpreadsh
 import { exportToExcel, exportToPdf } from "@/lib/export";
 
 export default function Reports() {
+  const { user } = useAuth();
+  const isAdmin = user?.role === "admin";
   const [timeRange, setTimeRange] = useState("month");
   const [exporting, setExporting] = useState<"pdf" | "excel" | null>(null);
 
@@ -117,14 +120,18 @@ export default function Reports() {
               <TabsTrigger value="all">Barcha vaqt</TabsTrigger>
             </TabsList>
           </Tabs>
-          <Button variant="outline" size="sm" onClick={handleExcelExport} disabled={!!exporting} className="gap-2 border-emerald-300 text-emerald-700 hover:bg-emerald-50">
-            <FileSpreadsheet className="h-4 w-4" />
-            {exporting === "excel" ? "..." : "Excel"}
-          </Button>
-          <Button variant="outline" size="sm" onClick={handlePdfExport} disabled={!!exporting} className="gap-2 border-red-300 text-red-700 hover:bg-red-50">
-            <FileText className="h-4 w-4" />
-            {exporting === "pdf" ? "..." : "PDF"}
-          </Button>
+          {isAdmin && (
+            <>
+              <Button variant="outline" size="sm" onClick={handleExcelExport} disabled={!!exporting} className="gap-2 border-emerald-300 text-emerald-700 hover:bg-emerald-50">
+                <FileSpreadsheet className="h-4 w-4" />
+                {exporting === "excel" ? "..." : "Excel"}
+              </Button>
+              <Button variant="outline" size="sm" onClick={handlePdfExport} disabled={!!exporting} className="gap-2 border-red-300 text-red-700 hover:bg-red-50">
+                <FileText className="h-4 w-4" />
+                {exporting === "pdf" ? "..." : "PDF"}
+              </Button>
+            </>
+          )}
         </div>
       </div>
 

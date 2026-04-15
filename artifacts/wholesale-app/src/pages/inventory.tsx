@@ -257,16 +257,18 @@ export default function Inventory() {
           <h1 className="text-3xl font-bold font-display text-foreground">Omborni boshqarish</h1>
           <p className="text-muted-foreground mt-1">Mahsulot zaxira darajalarini kuzatib boring va sozlang.</p>
         </div>
-        <div className="flex gap-2">
-          <Button variant="outline" size="sm" onClick={handleExcelExport} disabled={!!exporting} className="gap-1.5 border-emerald-300 text-emerald-700 hover:bg-emerald-50">
-            <FileSpreadsheet className="h-4 w-4" />
-            {exporting === "excel" ? "..." : "Excel"}
-          </Button>
-          <Button variant="outline" size="sm" onClick={handlePdfExport} disabled={!!exporting} className="gap-1.5 border-red-300 text-red-700 hover:bg-red-50">
-            <FileText className="h-4 w-4" />
-            {exporting === "pdf" ? "..." : "PDF"}
-          </Button>
-        </div>
+        {isAdmin && (
+          <div className="flex gap-2">
+            <Button variant="outline" size="sm" onClick={handleExcelExport} disabled={!!exporting} className="gap-1.5 border-emerald-300 text-emerald-700 hover:bg-emerald-50">
+              <FileSpreadsheet className="h-4 w-4" />
+              {exporting === "excel" ? "..." : "Excel"}
+            </Button>
+            <Button variant="outline" size="sm" onClick={handlePdfExport} disabled={!!exporting} className="gap-1.5 border-red-300 text-red-700 hover:bg-red-50">
+              <FileText className="h-4 w-4" />
+              {exporting === "pdf" ? "..." : "PDF"}
+            </Button>
+          </div>
+        )}
       </div>
 
       <Tabs defaultValue="all" value={activeTab} onValueChange={setActiveTab} className="w-full">
