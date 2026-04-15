@@ -1,0 +1,8 @@
+uploads = []
+generated = []
+
+[[outputs]]
+id = "wlE9FmRE-EiIxcZCik5Kz"
+uri = "file://distrihub_data.tar.gz"
+type = "unspecified"
+title = "DistriHub — Barcha ma'lumotlar (CSV)"
