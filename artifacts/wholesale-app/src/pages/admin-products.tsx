@@ -1,5 +1,73 @@
 import { useState, useRef } from "react";
 import JsBarcode from "jsbarcode";
+
+const API_BASE = import.meta.env.BASE_URL?.replace(/\/$/, "") || "";
+
+async function uploadProductImage(file: File): Promise<string> {
+  const token = localStorage.getItem("auth_token");
+  const res = await fetch(`${API_BASE}/api/storage/uploads/request-url`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+    body: JSON.stringify({ name: file.name, size: file.size, contentType: file.type }),
+  });
+  if (!res.ok) throw new Error("Upload URL olishda xato");
+  const { uploadURL, objectPath } = await res.json();
+  const put = await fetch(uploadURL, { method: "PUT", body: file, headers: { "Content-Type": file.type } });
+  if (!put.ok) throw new Error("Fayl yuklashda xato");
+  return `${API_BASE}/api/storage${objectPath}`;
+}
+
+function ProductImageUpload({ value, onChange }: { value: string; onChange: (url: string) => void }) {
+  const [uploading, setUploading] = useState(false);
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  async function handleFile(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploading(true);
+    try {
+      const url = await uploadProductImage(file);
+      onChange(url);
+    } catch {
+      alert("Rasm yuklashda xato yuz berdi");
+    } finally {
+      setUploading(false);
+      if (inputRef.current) inputRef.current.value = "";
+    }
+  }
+
+  return (
+    <div className="space-y-2">
+      <label className="text-sm font-medium">Mahsulot rasmi</label>
+      <div className="flex items-center gap-3">
+        <div className="h-20 w-20 rounded-xl border border-border bg-muted/30 flex items-center justify-center overflow-hidden shrink-0">
+          {value ? (
+            <img src={value} alt="product" className="h-full w-full object-contain" />
+          ) : (
+            <Package className="h-8 w-8 text-muted-foreground/30" />
+          )}
+        </div>
+        <div className="flex flex-col gap-2">
+          <button
+            type="button"
+            onClick={() => inputRef.current?.click()}
+            disabled={uploading}
+            className="text-sm px-3 py-1.5 rounded-lg border border-border hover:bg-muted transition-colors disabled:opacity-50 flex items-center gap-1.5"
+          >
+            <Upload className="h-3.5 w-3.5" />
+            {uploading ? "Yuklanmoqda..." : value ? "Rasmni o'zgartirish" : "Rasm yuklash"}
+          </button>
+          {value && (
+            <button type="button" onClick={() => onChange("")} className="text-xs text-red-500 hover:text-red-600 text-left">
+              Rasmni o'chirish
+            </button>
+          )}
+        </div>
+        <input ref={inputRef} type="file" accept="image/*" className="hidden" onChange={handleFile} />
+      </div>
+    </div>
+  );
+}
 import { useAuth } from "@/lib/auth-context";
 import { useListProducts, useCreateProduct, useListBrands } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -773,6 +841,7 @@ function EditProductDialog({
   const [category, setCategory] = useState(product.category || "");
   const [isActive, setIsActive] = useState(product.isActive ?? true);
   const [currency, setCurrency] = useState(product.currency || "UZS");
+  const [imageUrl, setImageUrl] = useState(product.imageUrl || "");
   const [isSaving, setIsSaving] = useState(false);
 
   async function handleSubmit(e: React.FormEvent) {
@@ -787,6 +856,7 @@ function EditProductDialog({
           name, sku, brandId: parseInt(brandId), unitPrice: parseFloat(unitPrice),
           wholesalePrice: parseFloat(wholesalePrice), unit, packSize: parseInt(packSize) || 1,
           category, isActive, minStockLevel: product.minStockLevel ?? 10, currency,
+          imageUrl: imageUrl || null,
         }),
       });
       if (res.ok) {
@@ -877,6 +947,7 @@ function EditProductDialog({
               </Select>
             </div>
           </div>
+          <ProductImageUpload value={imageUrl} onChange={setImageUrl} />
           <DialogFooter className="pt-2">
             <Button type="button" variant="outline" onClick={onClose}>Bekor qilish</Button>
             <Button type="submit" disabled={isSaving}>
@@ -909,6 +980,7 @@ function CreateProductDialog({
   const [unit, setUnit] = useState("dona");
   const [packSize, setPackSize] = useState("1");
   const [currency, setCurrency] = useState("UZS");
+  const [imageUrl, setImageUrl] = useState("");
 
   const createMutation = useCreateProduct({
     mutation: {
@@ -916,7 +988,7 @@ function CreateProductDialog({
         toast({ title: "Mahsulot muvaffaqiyatli yaratildi!" });
         queryClient.invalidateQueries({ queryKey: getListProductsQueryKey() });
         onOpenChange(false);
-        setName(""); setSku(""); setUnitPrice(""); setWholesalePrice(""); setPackSize("1"); setCurrency("UZS");
+        setName(""); setSku(""); setUnitPrice(""); setWholesalePrice(""); setPackSize("1"); setCurrency("UZS"); setImageUrl("");
       },
       onError: (err: any) => {
         toast({ title: "Xato", description: err.message, variant: "destructive" });
@@ -938,6 +1010,7 @@ function CreateProductDialog({
         minStockLevel: 10,
         packSize: parseInt(packSize) || 1,
         currency,
+        imageUrl: imageUrl || null,
       } as any,
     });
   };
@@ -1023,6 +1096,7 @@ function CreateProductDialog({
             )}
           </div>
 
+          <ProductImageUpload value={imageUrl} onChange={setImageUrl} />
           <DialogFooter className="pt-4">
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>Bekor qilish</Button>
             <Button type="submit" disabled={createMutation.isPending}>

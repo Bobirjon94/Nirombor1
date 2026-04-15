@@ -15,8 +15,9 @@ import { useToast } from "@/hooks/use-toast";
 import {
   AlertTriangle, Boxes, History, Package, ScanBarcode,
   ArrowDownToLine, ArrowUpFromLine, CheckCircle2, Search, X, FileSpreadsheet, FileText,
-  BarChart2, TrendingUp, TrendingDown, Layers
+  BarChart2, TrendingUp, TrendingDown, Layers, Filter
 } from "lucide-react";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { exportToExcel, exportToPdf } from "@/lib/export";
 
 const API_BASE = "/api";
@@ -77,6 +78,8 @@ export default function Inventory() {
   // Search: input (typed) vs committed (applied on button/Enter)
   const [inventorySearchInput, setInventorySearchInput] = useState("");
   const [inventorySearch, setInventorySearch] = useState("");
+  const [brandFilter, setBrandFilter] = useState("all");
+  const [stockStatusFilter, setStockStatusFilter] = useState("all");
   const [movementsSearchInput, setMovementsSearchInput] = useState("");
   const [movementsSearch, setMovementsSearch] = useState("");
   const [summarySearchInput, setSummarySearchInput] = useState("");
@@ -696,36 +699,68 @@ export default function Inventory() {
 
         {/* ─── STOCK LIST TABS ─── */}
         <TabsContent value={activeTab === "scan" || activeTab === "summary" ? "__never__" : activeTab} className="mt-0">
-          {/* Search bar */}
-          <div className="mb-3 flex gap-2">
-            <div className="relative flex-1">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
-              <Input
-                placeholder="Mahsulot nomi yoki SKU bo'yicha qidirish..."
-                value={inventorySearchInput}
-                onChange={(e) => setInventorySearchInput(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter") setInventorySearch(inventorySearchInput);
-                  if (e.key === "Escape") { setInventorySearchInput(""); setInventorySearch(""); }
-                }}
-                className="pl-9 pr-9"
-              />
-              {inventorySearchInput && (
-                <button onClick={() => { setInventorySearchInput(""); setInventorySearch(""); }} className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground">
-                  <X className="h-4 w-4" />
-                </button>
+          {/* Search + Filters bar */}
+          <div className="mb-3 space-y-2">
+            <div className="flex gap-2">
+              <div className="relative flex-1">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
+                <Input
+                  placeholder="Mahsulot nomi yoki SKU bo'yicha qidirish..."
+                  value={inventorySearchInput}
+                  onChange={(e) => setInventorySearchInput(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") setInventorySearch(inventorySearchInput);
+                    if (e.key === "Escape") { setInventorySearchInput(""); setInventorySearch(""); }
+                  }}
+                  className="pl-9 pr-9"
+                />
+                {inventorySearchInput && (
+                  <button onClick={() => { setInventorySearchInput(""); setInventorySearch(""); }} className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground">
+                    <X className="h-4 w-4" />
+                  </button>
+                )}
+              </div>
+              <Button variant="outline" className="shrink-0" onClick={() => setInventorySearch(inventorySearchInput)}>
+                <Search className="h-4 w-4 mr-1.5" /> Qidirish
+              </Button>
+            </div>
+            <div className="flex gap-2 flex-wrap">
+              <Select value={brandFilter} onValueChange={setBrandFilter}>
+                <SelectTrigger className="h-8 text-xs w-[160px]">
+                  <Filter className="h-3.5 w-3.5 mr-1.5 text-muted-foreground" />
+                  <SelectValue placeholder="Brend" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">Barcha brendlar</SelectItem>
+                  {Array.from(new Set(inventory.map((i: any) => i.brandName).filter(Boolean))).sort().map((b: any) => (
+                    <SelectItem key={b} value={b}>{b}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <Select value={stockStatusFilter} onValueChange={setStockStatusFilter}>
+                <SelectTrigger className="h-8 text-xs w-[160px]">
+                  <SelectValue placeholder="Holat" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">Barcha holat</SelectItem>
+                  <SelectItem value="ok">Mavjud</SelectItem>
+                  <SelectItem value="low">Kam zaxira</SelectItem>
+                  <SelectItem value="out">Tugagan</SelectItem>
+                </SelectContent>
+              </Select>
+              {(brandFilter !== "all" || stockStatusFilter !== "all") && (
+                <Button variant="ghost" size="sm" className="h-8 text-xs px-2 text-muted-foreground hover:text-foreground" onClick={() => { setBrandFilter("all"); setStockStatusFilter("all"); }}>
+                  <X className="h-3.5 w-3.5 mr-1" /> Filterni tozalash
+                </Button>
               )}
             </div>
-            <Button variant="outline" className="shrink-0" onClick={() => setInventorySearch(inventorySearchInput)}>
-              <Search className="h-4 w-4 mr-1.5" /> Qidirish
-            </Button>
           </div>
           <Card className="border-none shadow-md shadow-black/5 overflow-hidden">
             <div className="overflow-x-auto">
               <table className="w-full text-sm text-left">
                 <thead className="bg-muted/50 text-muted-foreground font-medium border-b border-border">
                   <tr>
-                    <th className="px-6 py-3">Mahsulot nomi</th>
+                    <th className="px-4 py-3">Mahsulot</th>
                     <th className="px-6 py-3">SKU</th>
                     <th className="px-6 py-3 text-right">Zaxirada</th>
                     {isAdmin && <th className="px-6 py-3 text-right">Minimal daraja</th>}
@@ -736,19 +771,23 @@ export default function Inventory() {
                 <tbody className="divide-y divide-border bg-card">
                   {inventoryLoading ? (
                     <tr>
-                      <td colSpan={isAdmin ? 6 : 4} className="px-6 py-8 text-center text-muted-foreground">Zaxira yuklanmoqda...</td>
+                      <td colSpan={isAdmin ? 7 : 5} className="px-6 py-8 text-center text-muted-foreground">Zaxira yuklanmoqda...</td>
                     </tr>
                   ) : (() => {
                     const q = inventorySearch.toLowerCase().trim();
-                    const filtered = q
-                      ? inventory.filter((item: any) =>
-                          (item.productName ?? "").toLowerCase().includes(q) ||
-                          (item.sku ?? "").toLowerCase().includes(q)
-                        )
-                      : inventory;
+                    const filtered = inventory.filter((item: any) => {
+                      const matchQ = !q || (item.productName ?? "").toLowerCase().includes(q) || (item.sku ?? "").toLowerCase().includes(q);
+                      const matchBrand = brandFilter === "all" || (item.brandName ?? "") === brandFilter;
+                      const outOfStock = item.quantity === 0;
+                      const matchStock = stockStatusFilter === "all"
+                        || (stockStatusFilter === "ok" && !item.isLowStock && !outOfStock)
+                        || (stockStatusFilter === "low" && item.isLowStock && !outOfStock)
+                        || (stockStatusFilter === "out" && outOfStock);
+                      return matchQ && matchBrand && matchStock;
+                    });
                     if (filtered.length === 0) return (
                       <tr>
-                        <td colSpan={isAdmin ? 6 : 4} className="px-6 py-12 text-center text-muted-foreground">
+                        <td colSpan={isAdmin ? 7 : 5} className="px-6 py-12 text-center text-muted-foreground">
                           <Package className="h-10 w-10 mx-auto mb-3 opacity-20" />
                           <p>{q ? `"${inventorySearch}" bo'yicha natija topilmadi.` : "Zaxira mahsulotlari topilmadi."}</p>
                         </td>
@@ -756,16 +795,32 @@ export default function Inventory() {
                     );
                     return filtered.map((item: any) => (
                       <tr key={item.id} className={`hover:bg-muted/30 transition-colors ${item.isLowStock ? "bg-red-50/50 dark:bg-red-900/10" : ""}`}>
-                        <td className="px-6 py-3 font-medium">{item.productName}</td>
+                        <td className="px-4 py-2.5">
+                          <div className="flex items-center gap-2.5">
+                            <div className="h-9 w-9 rounded-lg border border-border bg-muted/30 flex items-center justify-center overflow-hidden shrink-0">
+                              {item.imageUrl ? (
+                                <img src={item.imageUrl} alt={item.productName} className="h-full w-full object-contain" />
+                              ) : (
+                                <Package className="h-4 w-4 text-muted-foreground/40" />
+                              )}
+                            </div>
+                            <div>
+                              <p className="font-medium leading-tight">{item.productName}</p>
+                              {item.brandName && <p className="text-xs text-muted-foreground">{item.brandName}</p>}
+                            </div>
+                          </div>
+                        </td>
                         <td className="px-6 py-3 font-mono text-xs text-muted-foreground">{item.sku}</td>
-                        <td className={`px-6 py-3 text-right font-bold ${item.isLowStock ? "text-red-600" : "text-emerald-600"}`}>
+                        <td className={`px-6 py-3 text-right font-bold ${item.quantity === 0 ? "text-gray-400" : item.isLowStock ? "text-red-600" : "text-emerald-600"}`}>
                           {item.quantity}
                         </td>
                         {isAdmin && (
                           <td className="px-6 py-3 text-right text-muted-foreground">{item.minStockLevel}</td>
                         )}
                         <td className="px-6 py-3 text-center">
-                          {item.isLowStock ? (
+                          {item.quantity === 0 ? (
+                            <Badge variant="outline" className="bg-gray-100 text-gray-500 hover:bg-gray-100 border-gray-200">Tugagan</Badge>
+                          ) : item.isLowStock ? (
                             <Badge variant="destructive" className="bg-red-100 text-red-700 hover:bg-red-100 border-red-200">Kam Zaxira</Badge>
                           ) : (
                             <Badge variant="outline" className="bg-emerald-100 text-emerald-700 hover:bg-emerald-100 border-emerald-200">Mavjud</Badge>

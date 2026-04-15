@@ -1,6 +1,6 @@
 import { Router, type IRouter } from "express";
 import { eq, lt, sql } from "drizzle-orm";
-import { db, inventoryTable, stockMovementsTable, productsTable } from "@workspace/db";
+import { db, inventoryTable, stockMovementsTable, productsTable, brandsTable } from "@workspace/db";
 import { requireAuth, requireRole } from "../middlewares/auth";
 
 const router: IRouter = Router();
@@ -17,9 +17,13 @@ router.get("/inventory", requireAuth, async (req, res): Promise<void> => {
       quantity: inventoryTable.quantity,
       minStockLevel: productsTable.minStockLevel,
       lastUpdated: inventoryTable.lastUpdated,
+      brandName: brandsTable.name,
+      category: productsTable.category,
+      imageUrl: productsTable.imageUrl,
     })
     .from(inventoryTable)
-    .leftJoin(productsTable, eq(inventoryTable.productId, productsTable.id));
+    .leftJoin(productsTable, eq(inventoryTable.productId, productsTable.id))
+    .leftJoin(brandsTable, eq(productsTable.brandId, brandsTable.id));
 
   const mapped = items.map(item => ({
     ...item,

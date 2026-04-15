@@ -10,6 +10,7 @@ import ordersRouter from "./orders";
 import deliveriesRouter from "./deliveries";
 import promotionsRouter from "./promotions";
 import reportsRouter from "./reports";
+import storageRouter from "./storage";
 
 const router = Router();
 
@@ -24,5 +25,6 @@ router.use(ordersRouter);
 router.use(deliveriesRouter);
 router.use(promotionsRouter);
 router.use(reportsRouter);
+router.use(storageRouter);
 
 export default router;
