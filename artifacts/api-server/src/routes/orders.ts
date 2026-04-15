@@ -128,14 +128,20 @@ router.post("/orders", requireAuth, async (req, res): Promise<void> => {
     return;
   }
 
-  // Calculate totals
+  // Calculate totals + validate stock availability
   let subtotal = 0;
   const enrichedItems = [];
 
   for (const item of items) {
     const [product] = await db.select().from(productsTable).where(eq(productsTable.id, item.productId));
     if (!product) {
-      res.status(400).json({ message: `Product ${item.productId} not found` });
+      res.status(400).json({ message: `Mahsulot topilmadi: ${item.productId}` });
+      return;
+    }
+    const [inv] = await db.select().from(inventoryTable).where(eq(inventoryTable.productId, item.productId));
+    const available = inv ? inv.quantity : 0;
+    if (item.quantity > available) {
+      res.status(400).json({ message: `"${product.name}" uchun zaxira yetarli emas. Mavjud: ${available}, So'ralgan: ${item.quantity}` });
       return;
     }
     const unitPrice = parseFloat(String(product.wholesalePrice));

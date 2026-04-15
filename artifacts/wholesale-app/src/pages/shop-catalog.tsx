@@ -59,9 +59,15 @@ export default function ShopCatalog() {
   });
 
   const addToCart = (product: any) => {
+    const existing = cart.find(i => i.product.id === product.id);
+    const currentQty = existing ? existing.quantity : 0;
+    if (currentQty >= product.stockQuantity) {
+      toast({ title: "Zaxira yetarli emas", description: `Faqat ${product.stockQuantity} dona mavjud`, variant: "destructive", duration: 2000 });
+      return;
+    }
     setCart(prev => {
-      const existing = prev.find(i => i.product.id === product.id);
-      if (existing) {
+      const ex = prev.find(i => i.product.id === product.id);
+      if (ex) {
         return prev.map(i => i.product.id === product.id ? { ...i, quantity: i.quantity + 1 } : i);
       }
       return [...prev, { product, quantity: 1 }];
@@ -73,6 +79,7 @@ export default function ShopCatalog() {
     setCart(prev => prev.map(i => {
       if (i.product.id === productId) {
         const newQ = i.quantity + delta;
+        if (newQ > i.product.stockQuantity) return i;
         return newQ > 0 ? { ...i, quantity: newQ } : i;
       }
       return i;
@@ -184,7 +191,7 @@ export default function ShopCatalog() {
                           <div className="flex items-center gap-2 bg-background border border-border rounded-lg p-0.5">
                             <button onClick={() => updateQuantity(item.product.id, -1)} className="p-1 hover:bg-muted rounded"><Minus className="h-3 w-3" /></button>
                             <span className="text-xs font-medium w-4 text-center">{item.quantity}</span>
-                            <button onClick={() => updateQuantity(item.product.id, 1)} className="p-1 hover:bg-muted rounded"><Plus className="h-3 w-3" /></button>
+                            <button onClick={() => updateQuantity(item.product.id, 1)} disabled={item.quantity >= item.product.stockQuantity} className="p-1 hover:bg-muted rounded disabled:opacity-40 disabled:cursor-not-allowed"><Plus className="h-3 w-3" /></button>
                           </div>
                           <button onClick={() => removeCartItem(item.product.id)} className="text-destructive/70 hover:text-destructive p-1">
                             <Trash2 className="h-4 w-4" />
@@ -275,13 +282,24 @@ export default function ShopCatalog() {
                 </div>
               </CardContent>
               <CardFooter className="p-5 pt-0">
-                <Button 
-                  className="w-full rounded-xl bg-foreground hover:bg-foreground/90 text-background font-semibold" 
-                  disabled={product.stockQuantity <= 0}
-                  onClick={() => addToCart(product)}
-                >
-                  <Plus className="h-4 w-4 mr-2" /> Savatga qo'shish
-                </Button>
+                {(() => {
+                  const cartQty = cart.find(i => i.product.id === product.id)?.quantity ?? 0;
+                  const atMax = cartQty >= product.stockQuantity && product.stockQuantity > 0;
+                  return (
+                    <Button 
+                      className="w-full rounded-xl bg-foreground hover:bg-foreground/90 text-background font-semibold" 
+                      disabled={product.stockQuantity <= 0 || atMax}
+                      onClick={() => addToCart(product)}
+                    >
+                      {atMax
+                        ? <><Package className="h-4 w-4 mr-2" /> Maksimal ({cartQty}/{product.stockQuantity})</>
+                        : cartQty > 0
+                          ? <><Plus className="h-4 w-4 mr-2" /> Yana qo'shish ({cartQty})</>
+                          : <><Plus className="h-4 w-4 mr-2" /> Savatga qo'shish</>
+                      }
+                    </Button>
+                  );
+                })()}
               </CardFooter>
             </Card>
           ))}
