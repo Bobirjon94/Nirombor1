@@ -103,6 +103,17 @@ router.put("/shops/:id", requireRole("admin"), async (req, res): Promise<void> =
   res.json(shop);
 });
 
+router.delete("/shops/:id", requireRole("admin"), async (req, res): Promise<void> => {
+  const raw = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
+  const id = parseInt(raw, 10);
+
+  // Unlink any users attached to this shop
+  await db.update(usersTable).set({ shopId: null }).where(eq(usersTable.shopId, id));
+
+  await db.delete(shopsTable).where(eq(shopsTable.id, id));
+  res.json({ success: true, message: "Do'kon o'chirildi" });
+});
+
 router.post("/shops/:id/assign-agent", requireRole("admin"), async (req, res): Promise<void> => {
   const raw = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
   const id = parseInt(raw, 10);

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useListShops, useCreateShop, useUpdateShop, useListUsers, useAssignAgentToShop } from "@workspace/api-client-react";
 import { getListShopsQueryKey } from "@workspace/api-client-react";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQueryClient, useMutation } from "@tanstack/react-query";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -10,8 +10,10 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
-import { Plus, Store, UserPlus, MapPin, ExternalLink, Edit } from "lucide-react";
+import { Plus, Store, MapPin, ExternalLink, Edit, Trash2, CheckCircle2, AlertCircle } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
+
+const API_BASE = import.meta.env.BASE_URL?.replace(/\/$/, "") || "";
 
 function parseGoogleMapsUrl(url: string): { lat: number; lng: number } | null {
   try {
@@ -20,6 +22,7 @@ function parseGoogleMapsUrl(url: string): { lat: number; lng: number } | null {
       /\?q=(-?\d+\.?\d*),(-?\d+\.?\d*)/,
       /ll=(-?\d+\.?\d*),(-?\d+\.?\d*)/,
       /place\/[^/]+\/@(-?\d+\.?\d*),(-?\d+\.?\d*)/,
+      /maps\/search\/(-?\d+\.?\d*)[,+](-?\d+\.?\d*)/,
     ];
     for (const pattern of patterns) {
       const m = url.match(pattern);
@@ -33,20 +36,22 @@ export default function Shops() {
   const { user } = useAuth();
   const { data: shopsData, isLoading } = useListShops({});
   const shops = (Array.isArray(shopsData) ? shopsData : (shopsData as any)?.shops || []) as any[];
-  
-  const { data: agentsData } = useListUsers({ role: 'agent' });
+
+  const { data: agentsData } = useListUsers({ role: "agent" });
   const agents = agentsData?.users || [];
 
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [isEditOpen, setIsEditOpen] = useState(false);
   const [editingShop, setEditingShop] = useState<any>(null);
+
   const emptyForm = { name: "", address: "", phone: "", email: "", agentId: "", mapsUrl: "", latitude: "", longitude: "" };
   const [formData, setFormData] = useState(emptyForm);
-  const [mapsUrlError, setMapsUrlError] = useState("");
-  
+  const [mapsStatus, setMapsStatus] = useState<"idle" | "ok" | "error">("idle");
+
   const queryClient = useQueryClient();
   const { toast } = useToast();
 
+  // --- mutations ---
   const createMutation = useCreateShop({
     mutation: {
       onSuccess: () => {
@@ -54,11 +59,12 @@ export default function Shops() {
         queryClient.invalidateQueries({ queryKey: getListShopsQueryKey() });
         setIsCreateOpen(false);
         setFormData(emptyForm);
+        setMapsStatus("idle");
       },
       onError: (err: any) => {
         toast({ title: "Xato", description: err?.response?.data?.message || err?.message || "Do'kon yaratishda xato yuz berdi", variant: "destructive" });
       },
-    }
+    },
   });
 
   const updateMutation = useUpdateShop({
@@ -67,11 +73,12 @@ export default function Shops() {
         toast({ title: "Do'kon yangilandi" });
         queryClient.invalidateQueries({ queryKey: getListShopsQueryKey() });
         setIsEditOpen(false);
+        setMapsStatus("idle");
       },
       onError: (err: any) => {
         toast({ title: "Xato", description: err?.response?.data?.message || err?.message || "Xato yuz berdi", variant: "destructive" });
       },
-    }
+    },
   });
 
   const assignMutation = useAssignAgentToShop({
@@ -83,26 +90,49 @@ export default function Shops() {
       onError: (err: any) => {
         toast({ title: "Xato", description: err?.response?.data?.message || err?.message || "Agent belgilashda xato", variant: "destructive" });
       },
-    }
+    },
   });
 
+  const deleteMutation = useMutation({
+    mutationFn: async (id: number) => {
+      const token = localStorage.getItem("auth_token");
+      const res = await fetch(`${API_BASE}/api/shops/${id}`, {
+        method: "DELETE",
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        throw new Error(data.message || "O'chirishda xato yuz berdi");
+      }
+      return res.json();
+    },
+    onSuccess: () => {
+      toast({ title: "Do'kon o'chirildi" });
+      queryClient.invalidateQueries({ queryKey: getListShopsQueryKey() });
+    },
+    onError: (err: any) => {
+      toast({ title: "Xato", description: err?.message || "O'chirishda xato yuz berdi", variant: "destructive" });
+    },
+  });
+
+  // --- helpers ---
   const handleMapsUrlChange = (url: string) => {
-    setFormData(f => ({ ...f, mapsUrl: url }));
-    setMapsUrlError("");
+    setFormData(f => ({ ...f, mapsUrl: url, latitude: "", longitude: "" }));
+    setMapsStatus("idle");
     if (!url) return;
     const coords = parseGoogleMapsUrl(url);
     if (coords) {
       setFormData(f => ({ ...f, mapsUrl: url, latitude: coords.lat.toString(), longitude: coords.lng.toString() }));
-      toast({ title: `Manzil topildi: ${coords.lat.toFixed(5)}, ${coords.lng.toFixed(5)}`, duration: 2000 });
-    } else if (url.includes("maps")) {
-      setMapsUrlError("Google Maps havolasidan koordinatalar olinmadi. Lat/Lng qo'lda kiriting.");
+      setMapsStatus("ok");
+    } else if (url.length > 10) {
+      setMapsStatus("error");
     }
   };
 
   const getLatLng = () => {
     const lat = parseFloat(formData.latitude);
     const lng = parseFloat(formData.longitude);
-    return (!isNaN(lat) && !isNaN(lng)) ? { lat, lng } : null;
+    return !isNaN(lat) && !isNaN(lng) ? { lat, lng } : null;
   };
 
   const handleCreate = () => {
@@ -116,7 +146,7 @@ export default function Shops() {
         agentId: formData.agentId && formData.agentId !== "none" ? Number(formData.agentId) : undefined,
         latitude: coords?.lat as any,
         longitude: coords?.lng as any,
-      }
+      },
     });
   };
 
@@ -128,10 +158,13 @@ export default function Shops() {
       phone: shop.phone || "",
       email: shop.email || "",
       agentId: shop.agentId?.toString() || "",
-      mapsUrl: "",
+      mapsUrl: shop.latitude && shop.longitude
+        ? `https://maps.google.com/?q=${shop.latitude},${shop.longitude}`
+        : "",
       latitude: shop.latitude?.toString() || "",
       longitude: shop.longitude?.toString() || "",
     });
+    setMapsStatus(shop.latitude && shop.longitude ? "ok" : "idle");
     setIsEditOpen(true);
   };
 
@@ -147,61 +180,72 @@ export default function Shops() {
         email: formData.email || undefined,
         latitude: coords?.lat as any,
         longitude: coords?.lng as any,
-      }
+      },
     });
+  };
+
+  const handleDelete = (shop: any) => {
+    if (!confirm(`"${shop.name}" do'konini o'chirishga ishonchingiz komilmi?\n\nBu do'konga biriktirilgan foydalanuvchilar ham uziladi.`)) return;
+    deleteMutation.mutate(shop.id);
   };
 
   const handleAssignAgent = (shopId: number, agentId: string) => {
     if (!agentId || agentId === "none") return;
-    assignMutation.mutate({
-      id: shopId,
-      data: { agentId: Number(agentId) }
-    });
+    assignMutation.mutate({ id: shopId, data: { agentId: Number(agentId) } });
   };
 
-  const formatCurrency = (val: number) => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(val);
+  const formatCurrency = (val: number) =>
+    new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(val);
 
-  const LocationFormSection = () => (
-    <div className="space-y-3 border border-border rounded-xl p-4 bg-muted/20">
+  // Shared Google Maps input section
+  const MapsInput = () => (
+    <div className="space-y-2">
       <Label className="flex items-center gap-2 font-semibold">
         <MapPin className="h-4 w-4 text-primary" /> Google Maps manzili
       </Label>
-      <div className="space-y-2">
-        <Label className="text-xs text-muted-foreground">Google Maps havolasini joylashtiring</Label>
+      <div className="relative">
         <Input
           placeholder="https://maps.google.com/?q=41.299,69.240"
           value={formData.mapsUrl}
           onChange={e => handleMapsUrlChange(e.target.value)}
+          className={
+            mapsStatus === "ok"
+              ? "border-emerald-400 pr-9"
+              : mapsStatus === "error"
+              ? "border-amber-400 pr-9"
+              : "pr-9"
+          }
         />
-        {mapsUrlError && <p className="text-xs text-amber-600">{mapsUrlError}</p>}
+        {mapsStatus === "ok" && (
+          <CheckCircle2 className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-emerald-500" />
+        )}
+        {mapsStatus === "error" && (
+          <AlertCircle className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-amber-500" />
+        )}
       </div>
-      <div className="grid grid-cols-2 gap-3">
-        <div className="space-y-1">
-          <Label className="text-xs">Kenglik (Lat)</Label>
-          <Input
-            placeholder="41.2995"
-            value={formData.latitude}
-            onChange={e => setFormData(f => ({ ...f, latitude: e.target.value }))}
-          />
+      {mapsStatus === "ok" && formData.latitude && formData.longitude && (
+        <div className="flex items-center justify-between text-xs text-emerald-700 bg-emerald-50 dark:bg-emerald-900/20 border border-emerald-200 rounded-lg px-3 py-2">
+          <span>📍 {parseFloat(formData.latitude).toFixed(5)}, {parseFloat(formData.longitude).toFixed(5)}</span>
+          <a
+            href={`https://maps.google.com/?q=${formData.latitude},${formData.longitude}`}
+            target="_blank"
+            rel="noreferrer"
+            className="flex items-center gap-1 hover:underline font-medium"
+          >
+            Tekshirish <ExternalLink className="h-3 w-3" />
+          </a>
         </div>
-        <div className="space-y-1">
-          <Label className="text-xs">Uzunlik (Lng)</Label>
-          <Input
-            placeholder="69.2401"
-            value={formData.longitude}
-            onChange={e => setFormData(f => ({ ...f, longitude: e.target.value }))}
-          />
-        </div>
-      </div>
-      {formData.latitude && formData.longitude && !isNaN(parseFloat(formData.latitude)) && !isNaN(parseFloat(formData.longitude)) && (
-        <a
-          href={`https://maps.google.com/?q=${formData.latitude},${formData.longitude}`}
-          target="_blank"
-          rel="noreferrer"
-          className="text-xs text-primary flex items-center gap-1 hover:underline"
-        >
-          <ExternalLink className="h-3 w-3" /> Xaritada ko'rish
-        </a>
+      )}
+      {mapsStatus === "error" && (
+        <p className="text-xs text-amber-600 flex items-center gap-1">
+          <AlertCircle className="h-3 w-3" />
+          Havoladan koordinatalar olinmadi. To'liq Google Maps havolasini joylashtiring.
+        </p>
+      )}
+      {mapsStatus === "idle" && (
+        <p className="text-xs text-muted-foreground">
+          Google Maps da do'konni toping → "Ulashish" → havolani nusxalab joylashtiring
+        </p>
       )}
     </div>
   );
@@ -213,11 +257,19 @@ export default function Shops() {
           <h1 className="text-3xl font-bold font-display">Do'konlar</h1>
           <p className="text-muted-foreground">Ulgurji mijozlaringizni boshqaring va agentlarni biriktiring.</p>
         </div>
-        
-        {user?.role === 'admin' && (
-          <Dialog open={isCreateOpen} onOpenChange={o => { setIsCreateOpen(o); if (!o) setFormData(emptyForm); }}>
+
+        {user?.role === "admin" && (
+          <Dialog
+            open={isCreateOpen}
+            onOpenChange={o => {
+              setIsCreateOpen(o);
+              if (!o) { setFormData(emptyForm); setMapsStatus("idle"); }
+            }}
+          >
             <DialogTrigger asChild>
-              <Button className="rounded-xl shadow-md"><Plus className="h-4 w-4 mr-2" /> Do'kon yaratish</Button>
+              <Button className="rounded-xl shadow-md">
+                <Plus className="h-4 w-4 mr-2" /> Do'kon yaratish
+              </Button>
             </DialogTrigger>
             <DialogContent className="max-w-lg">
               <DialogHeader>
@@ -226,35 +278,37 @@ export default function Shops() {
               <div className="space-y-4 py-4 max-h-[70vh] overflow-y-auto pr-1">
                 <div className="space-y-2">
                   <Label>Do'kon nomi *</Label>
-                  <Input value={formData.name} onChange={e => setFormData({...formData, name: e.target.value})} />
+                  <Input value={formData.name} onChange={e => setFormData({ ...formData, name: e.target.value })} placeholder="Masalan: City Electronics" />
                 </div>
                 <div className="space-y-2">
                   <Label>Manzil *</Label>
-                  <Input value={formData.address} onChange={e => setFormData({...formData, address: e.target.value})} />
+                  <Input value={formData.address} onChange={e => setFormData({ ...formData, address: e.target.value })} placeholder="Tuman, ko'cha, uy raqami" />
                 </div>
                 <div className="grid grid-cols-2 gap-4">
                   <div className="space-y-2">
                     <Label>Telefon</Label>
-                    <Input value={formData.phone} onChange={e => setFormData({...formData, phone: e.target.value})} />
+                    <Input value={formData.phone} onChange={e => setFormData({ ...formData, phone: e.target.value })} placeholder="+998901234567" />
                   </div>
                   <div className="space-y-2">
                     <Label>Email</Label>
-                    <Input type="email" value={formData.email} onChange={e => setFormData({...formData, email: e.target.value})} />
+                    <Input type="email" value={formData.email} onChange={e => setFormData({ ...formData, email: e.target.value })} placeholder="shop@email.com" />
                   </div>
                 </div>
                 <div className="space-y-2">
                   <Label>Agent belgilash</Label>
-                  <Select value={formData.agentId} onValueChange={v => setFormData({...formData, agentId: v})}>
-                    <SelectTrigger><SelectValue placeholder="Agentni tanlang" /></SelectTrigger>
+                  <Select value={formData.agentId} onValueChange={v => setFormData({ ...formData, agentId: v })}>
+                    <SelectTrigger><SelectValue placeholder="Agentni tanlang (ixtiyoriy)" /></SelectTrigger>
                     <SelectContent>
                       <SelectItem value="none">Agent yo'q</SelectItem>
-                      {agents.map(a => (
+                      {agents.map((a: any) => (
                         <SelectItem key={a.id} value={a.id.toString()}>{a.name}</SelectItem>
                       ))}
                     </SelectContent>
                   </Select>
                 </div>
-                <LocationFormSection />
+                <div className="border border-border rounded-xl p-4 bg-muted/20 space-y-3">
+                  <MapsInput />
+                </div>
               </div>
               <DialogFooter>
                 <Button variant="outline" onClick={() => setIsCreateOpen(false)}>Bekor qilish</Button>
@@ -277,12 +331,16 @@ export default function Shops() {
                 <th className="px-6 py-4">Manzil</th>
                 <th className="px-6 py-4">Samaradorlik</th>
                 <th className="px-6 py-4">Holat</th>
-                {user?.role === 'admin' && <th className="px-6 py-4 text-right">Agent / Tahrirlash</th>}
+                {user?.role === "admin" && <th className="px-6 py-4 text-right">Agent / Amallar</th>}
               </tr>
             </thead>
             <tbody className="divide-y divide-border bg-card">
               {isLoading ? (
-                <tr><td colSpan={6} className="px-6 py-8 text-center text-muted-foreground">Do'konlar yuklanmoqda...</td></tr>
+                <tr>
+                  <td colSpan={6} className="px-6 py-8 text-center text-muted-foreground">
+                    Do'konlar yuklanmoqda...
+                  </td>
+                </tr>
               ) : shops.length === 0 ? (
                 <tr>
                   <td colSpan={6} className="px-6 py-12 text-center text-muted-foreground">
@@ -291,15 +349,17 @@ export default function Shops() {
                   </td>
                 </tr>
               ) : (
-                shops.map((shop) => (
+                shops.map((shop: any) => (
                   <tr key={shop.id} className="hover:bg-muted/30 transition-colors">
                     <td className="px-6 py-4">
                       <div className="font-bold text-base text-foreground">{shop.name}</div>
-                      <div className="text-muted-foreground truncate max-w-[200px]" title={shop.address}>{shop.address}</div>
+                      <div className="text-muted-foreground truncate max-w-[200px]" title={shop.address}>
+                        {shop.address}
+                      </div>
                     </td>
                     <td className="px-6 py-4">
-                      <div className="text-sm">{shop.phone || '-'}</div>
-                      <div className="text-sm text-muted-foreground">{shop.email || '-'}</div>
+                      <div className="text-sm">{shop.phone || "—"}</div>
+                      <div className="text-sm text-muted-foreground">{shop.email || "—"}</div>
                     </td>
                     <td className="px-6 py-4">
                       {shop.latitude && shop.longitude ? (
@@ -328,25 +388,34 @@ export default function Shops() {
                         <Badge variant="secondary" className="text-muted-foreground">Nofaol</Badge>
                       )}
                     </td>
-                    {user?.role === 'admin' && (
+                    {user?.role === "admin" && (
                       <td className="px-6 py-4 text-right">
                         <div className="flex items-center justify-end gap-2">
-                          <Select 
-                            value={shop.agentId?.toString() || "none"} 
-                            onValueChange={(v) => handleAssignAgent(shop.id, v)}
+                          <Select
+                            value={shop.agentId?.toString() || "none"}
+                            onValueChange={v => handleAssignAgent(shop.id, v)}
                           >
-                            <SelectTrigger className="w-[150px] h-8 text-xs">
+                            <SelectTrigger className="w-[140px] h-8 text-xs">
                               <SelectValue placeholder="Agent belgilash" />
                             </SelectTrigger>
                             <SelectContent>
                               <SelectItem value="none">Agent yo'q</SelectItem>
-                              {agents.map(a => (
+                              {agents.map((a: any) => (
                                 <SelectItem key={a.id} value={a.id.toString()}>{a.name}</SelectItem>
                               ))}
                             </SelectContent>
                           </Select>
-                          <Button size="sm" variant="outline" onClick={() => openEdit(shop)}>
+                          <Button size="icon" variant="outline" className="h-8 w-8" onClick={() => openEdit(shop)}>
                             <Edit className="h-3.5 w-3.5" />
+                          </Button>
+                          <Button
+                            size="icon"
+                            variant="ghost"
+                            className="h-8 w-8 text-destructive hover:bg-destructive/10"
+                            onClick={() => handleDelete(shop)}
+                            disabled={deleteMutation.isPending}
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
                           </Button>
                         </div>
                       </td>
@@ -360,7 +429,13 @@ export default function Shops() {
       </Card>
 
       {/* Edit Dialog */}
-      <Dialog open={isEditOpen} onOpenChange={o => { setIsEditOpen(o); if (!o) setEditingShop(null); }}>
+      <Dialog
+        open={isEditOpen}
+        onOpenChange={o => {
+          setIsEditOpen(o);
+          if (!o) { setEditingShop(null); setMapsStatus("idle"); }
+        }}
+      >
         <DialogContent className="max-w-lg">
           <DialogHeader>
             <DialogTitle>Do'konni tahrirlash: {editingShop?.name}</DialogTitle>
@@ -368,23 +443,25 @@ export default function Shops() {
           <div className="space-y-4 py-4 max-h-[70vh] overflow-y-auto pr-1">
             <div className="space-y-2">
               <Label>Do'kon nomi *</Label>
-              <Input value={formData.name} onChange={e => setFormData({...formData, name: e.target.value})} />
+              <Input value={formData.name} onChange={e => setFormData({ ...formData, name: e.target.value })} />
             </div>
             <div className="space-y-2">
               <Label>Manzil *</Label>
-              <Input value={formData.address} onChange={e => setFormData({...formData, address: e.target.value})} />
+              <Input value={formData.address} onChange={e => setFormData({ ...formData, address: e.target.value })} />
             </div>
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2">
                 <Label>Telefon</Label>
-                <Input value={formData.phone} onChange={e => setFormData({...formData, phone: e.target.value})} />
+                <Input value={formData.phone} onChange={e => setFormData({ ...formData, phone: e.target.value })} />
               </div>
               <div className="space-y-2">
                 <Label>Email</Label>
-                <Input type="email" value={formData.email} onChange={e => setFormData({...formData, email: e.target.value})} />
+                <Input type="email" value={formData.email} onChange={e => setFormData({ ...formData, email: e.target.value })} />
               </div>
             </div>
-            <LocationFormSection />
+            <div className="border border-border rounded-xl p-4 bg-muted/20 space-y-3">
+              <MapsInput />
+            </div>
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setIsEditOpen(false)}>Bekor qilish</Button>
