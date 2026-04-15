@@ -104,6 +104,7 @@ export default function Users() {
         email: formData.email,
         role: formData.role as any,
         phone: formData.phone || undefined,
+        telegramChatId: formData.telegramChatId || undefined,
         shopId: (formData.role === "shop" && formData.shopId) ? parseInt(formData.shopId) as any : undefined,
       } as any,
     });
@@ -252,6 +253,24 @@ export default function Users() {
                   <p className="text-xs text-amber-700 dark:text-amber-400 flex items-center gap-1">
                     <AlertCircle className="h-3 w-3" />
                     Har bir do'kon uchun faqat 1 ta login ruxsat etiladi.
+                  </p>
+                </div>
+              )}
+
+              {/* Telegram Chat ID — for delivery and admin roles */}
+              {(formData.role === "delivery" || formData.role === "admin") && (
+                <div className="space-y-2 rounded-xl border border-sky-200 bg-sky-50 dark:bg-sky-900/20 p-3">
+                  <Label className="flex items-center gap-2 text-sky-800 dark:text-sky-300 font-semibold text-sm">
+                    ✈️ Telegram Chat ID
+                  </Label>
+                  <Input
+                    placeholder="Masalan: 123456789"
+                    value={formData.telegramChatId}
+                    onChange={(e) => setFormData({ ...formData, telegramChatId: e.target.value })}
+                    className="bg-white dark:bg-background font-mono"
+                  />
+                  <p className="text-xs text-sky-700 dark:text-sky-400">
+                    Foydalanuvchi botga /start yuborgandan so'ng, @userinfobot orqali chat ID ni aniqlang.
                   </p>
                 </div>
               )}

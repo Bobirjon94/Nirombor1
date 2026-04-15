@@ -55,7 +55,7 @@ router.get("/users", requireAuth, async (req, res): Promise<void> => {
 });
 
 router.post("/users", requireRole("admin"), async (req, res): Promise<void> => {
-  const { username, password, name, email, role, phone, shopId } = req.body;
+  const { username, password, name, email, role, phone, shopId, telegramChatId } = req.body;
 
   if (!username || !password || !name || !role) {
     res.status(400).json({ message: "Majburiy maydonlar to'ldirilmagan (username, password, name, role)" });
@@ -75,6 +75,7 @@ router.post("/users", requireRole("admin"), async (req, res): Promise<void> => {
 
   const [user] = await db.insert(usersTable).values({
     username, password, name, email, role, phone,
+    telegramChatId: telegramChatId || null,
     shopId: shopId ? parseInt(shopId) : null,
   }).returning(userSelect);
 
